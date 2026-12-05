@@ -12,6 +12,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,6 +42,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+private val subsSaver = listSaver<List<Sub>, String>(
+    save = { list -> list.flatMap { listOf(it.id, it.name, it.have.toString()) } },
+    restore = { saved -> saved.chunked(3).map { Sub(it[0], it[1], it[2].toBoolean()) } }
+)
+
 @Composable
 private fun rememberPhoto(file: File, size: Int): ImageBitmap? {
     val image by produceState<ImageBitmap?>(null, file, size) {
@@ -53,9 +62,11 @@ private fun rememberPhoto(file: File, size: Int): ImageBitmap? {
 }
 
 @Composable
-fun ItemRow(store: Store, item: Item, onCheck: (Boolean) -> Unit, onClick: () -> Unit) {
+fun ItemRow(store: Store, item: Item, onChange: (Item) -> Unit, onClick: () -> Unit) {
     var zoom by remember { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
     val details = listOfNotNull(
+        if (item.subs.isEmpty()) null else "${item.subs.count { it.have }} su ${item.subs.size}",
         if (item.qty > 1) "×${item.qty}" else null,
         item.cents?.let { euro(it) },
         item.note.ifBlank { null }
@@ -63,7 +74,15 @@ fun ItemRow(store: Store, item: Item, onCheck: (Boolean) -> Unit, onClick: () ->
     val photo = item.photo?.let { File(store.photos, it) }
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
-        leadingContent = { Checkbox(item.have, onCheck) },
+        leadingContent = {
+            // trattino = ne hai solo una parte
+            val state = when {
+                item.have -> ToggleableState.On
+                item.subs.any { it.have } -> ToggleableState.Indeterminate
+                else -> ToggleableState.Off
+            }
+            TriStateCheckbox(state, onClick = { onChange(item.checked(!item.have)) })
+        },
         headlineContent = {
             Text(
                 item.name,
@@ -72,15 +91,37 @@ fun ItemRow(store: Store, item: Item, onCheck: (Boolean) -> Unit, onClick: () ->
             )
         },
         supportingContent = if (details.isEmpty()) null else ({ Text(details, maxLines = 2, overflow = TextOverflow.Ellipsis) }),
-        trailingContent = photo?.let { f ->
-            {
-                rememberPhoto(f, 160)?.let {
-                    Image(it, "Foto", contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).clickable { zoom = true })
+        trailingContent = if (photo == null && item.subs.isEmpty()) null else ({
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                photo?.let { f ->
+                    rememberPhoto(f, 160)?.let {
+                        Image(it, "Foto", contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).clickable { zoom = true })
+                    }
+                }
+                if (item.subs.isNotEmpty()) IconButton(onClick = { open = !open }) {
+                    Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        if (open) "Chiudi sottomenu" else "Apri sottomenu")
                 }
             }
-        }
+        })
     )
+    if (open) Column(Modifier.padding(start = 40.dp)) {
+        item.subs.forEach { s ->
+            Row(
+                Modifier.fillMaxWidth()
+                    .toggleable(s.have, role = Role.Checkbox) { onChange(item.checkSub(s.id, it)) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(s.have, null)
+                Spacer(Modifier.width(16.dp))
+                Text(s.name,
+                    textDecoration = if (s.have) TextDecoration.LineThrough else null,
+                    color = if (s.have) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
     if (zoom && photo != null) Dialog(onDismissRequest = { zoom = false }) {
         rememberPhoto(photo, 1200)?.let {
             Image(it, "Foto", contentScale = ContentScale.Fit,
@@ -99,6 +140,15 @@ fun ItemEditor(store: Store, item: Item, onDismiss: () -> Unit, onSave: (Item) -
     var note by rememberSaveable(item.id) { mutableStateOf(item.note) }
     var photo by rememberSaveable(item.id) { mutableStateOf(item.photo) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var subs by rememberSaveable(item.id, stateSaver = subsSaver) { mutableStateOf(item.subs) }
+    var newSub by rememberSaveable(item.id) { mutableStateOf("") }
+
+    // anche qui si può incollare un elenco: una sotto-voce per riga
+    fun withNewSub() = subs + parseItems(newSub).map { Sub(name = it.name, have = it.have) }
+    fun addSub() {
+        subs = withNewSub()
+        newSub = ""
+    }
 
     // le foto scelte ma non salvate vanno cancellate
     fun setPhoto(new: String?) {
@@ -144,6 +194,19 @@ fun ItemEditor(store: Store, item: Item, onDismiss: () -> Unit, onSave: (Item) -
             }
             OutlinedTextField(note, { note = it }, label = { Text("Nota") }, keyboardOptions = text,
                 modifier = Modifier.fillMaxWidth())
+            Text("Sottomenu", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            subs.forEach { s ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(s.have, { v -> subs = subs.map { if (it.id == s.id) it.copy(have = v) else it } })
+                    Text(s.name, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { subs = subs.filter { it.id != s.id } }) {
+                        Icon(Icons.Filled.Close, "Togli sotto-voce")
+                    }
+                }
+            }
+            OutlinedTextField(newSub, { newSub = it }, label = { Text("Nuova sotto-voce") }, maxLines = 4,
+                keyboardOptions = text, modifier = Modifier.fillMaxWidth(),
+                trailingIcon = { IconButton(onClick = { addSub() }) { Icon(Icons.Filled.Add, "Aggiungi sotto-voce") } })
             photo?.let { p ->
                 rememberPhoto(File(store.photos, p), 600)?.let {
                     Image(it, "Foto", contentScale = ContentScale.Crop,
@@ -164,7 +227,8 @@ fun ItemEditor(store: Store, item: Item, onDismiss: () -> Unit, onSave: (Item) -
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { cancel() }) { Text("Annulla") }
                 Button(enabled = name.isNotBlank() && priceOk, onClick = {
-                    onSave(item.copy(name = name.trim(), qty = qty, cents = parseCents(price), note = note.trim(), photo = photo))
+                    onSave(item.copy(name = name.trim(), qty = qty, cents = parseCents(price), note = note.trim(), photo = photo,
+                        subs = withNewSub()).synced())
                 }) { Text("Salva") }
             }
         }

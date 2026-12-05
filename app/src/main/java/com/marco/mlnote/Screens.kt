@@ -123,7 +123,7 @@ fun ListScreen(store: Store, list: NoteList, onBack: () -> Unit) {
                             DropdownMenuItem(text = { Text("Rinomina") }, onClick = { menu = false; renaming = true })
                             DropdownMenuItem(text = { Text("Togli tutte le spunte") }, onClick = {
                                 menu = false
-                                store.update(list.id) { l -> l.copy(items = l.items.map { it.copy(have = false) }) }
+                                store.update(list.id) { l -> l.copy(items = l.items.map { it.checked(false) }) }
                             })
                             DropdownMenuItem(text = { Text("Elimina lista") }, onClick = { menu = false; deleting = true })
                         }
@@ -158,7 +158,7 @@ fun ListScreen(store: Store, list: NoteList, onBack: () -> Unit) {
             else LazyColumn(Modifier.fillMaxSize()) {
                 items(list.items, key = { it.id }) { item ->
                     ItemRow(store, item,
-                        onCheck = { store.putItem(list.id, item.copy(have = it)) },
+                        onChange = { store.putItem(list.id, it) },
                         onClick = { editingId = item.id })
                 }
             }

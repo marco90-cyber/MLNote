@@ -24,6 +24,8 @@ import java.util.zip.ZipOutputStream
 
 fun newId(): String = UUID.randomUUID().toString()
 
+data class Sub(val id: String = newId(), val name: String, val have: Boolean = false)
+
 data class Item(
     val id: String = newId(),
     val name: String,
@@ -32,8 +34,18 @@ data class Item(
     /** Prezzo di un pezzo in centesimi, null se non indicato. */
     val cents: Long? = null,
     val note: String = "",
-    val photo: String? = null
-)
+    val photo: String? = null,
+    val subs: List<Sub> = emptyList()
+) {
+    /** Con le sotto-voci la spunta è automatica: c'è solo se le hai tutte. */
+    fun synced() = if (subs.isEmpty()) this else copy(have = subs.all { it.have })
+
+    /** Spunta (o toglie) la voce e tutte le sue sotto-voci. */
+    fun checked(value: Boolean) = copy(have = value, subs = subs.map { it.copy(have = value) })
+
+    fun checkSub(id: String, value: Boolean) =
+        copy(subs = subs.map { if (it.id == id) it.copy(have = value) else it }).synced()
+}
 
 data class NoteList(val id: String = newId(), val name: String, val items: List<Item> = emptyList()) {
     val owned get() = items.count { it.have }
@@ -82,6 +94,7 @@ fun shareText(list: NoteList): String = buildString {
         it.cents?.let { c -> append(" – ${euro(c)}") }
         if (it.note.isNotBlank()) append(" (${it.note})")
         appendLine()
+        it.subs.forEach { s -> appendLine("    ${if (s.have) "✅" else "⬜"} ${s.name}") }
     }
     if (list.missingCents > 0) appendLine("Da prendere: ${euro(list.missingCents)}")
 }
@@ -93,6 +106,9 @@ private fun toJson(lists: List<NoteList>): String = JSONObject().put("version", 
                 put(
                     JSONObject().put("id", i.id).put("name", i.name).put("have", i.have).put("qty", i.qty)
                         .put("cents", i.cents).put("note", i.note).put("photo", i.photo)
+                        .put("subs", JSONArray().apply {
+                            i.subs.forEach { s -> put(JSONObject().put("id", s.id).put("name", s.name).put("have", s.have)) }
+                        })
                 )
             }
         }))
@@ -114,7 +130,13 @@ private fun fromJson(text: String): List<NoteList> {
                 cents = if (i.has("cents")) i.getLong("cents") else null,
                 note = i.optString("note"),
                 // solo nomi di file semplici: un backup non può puntare fuori dalla cartella foto
-                photo = if (i.has("photo")) File(i.getString("photo")).name else null
+                photo = if (i.has("photo")) File(i.getString("photo")).name else null,
+                subs = i.optJSONArray("subs")?.let { s ->
+                    List(s.length()) { c ->
+                        val o = s.getJSONObject(c)
+                        Sub(o.getString("id"), o.getString("name"), o.optBoolean("have"))
+                    }
+                }.orEmpty()
             )
         })
     }
