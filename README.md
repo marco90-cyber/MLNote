@@ -5,6 +5,7 @@ App Android semplice per liste con la spunta "ce l'ho".
 - Più liste, con contatore "ne hai X su Y"
 - Incolla un elenco intero: ogni riga diventa una voce con la spunta
 - Sottomenu per qualsiasi voce, con le sue spunte: la voce principale si spunta quando le hai tutte
+- Voci spostabili trascinando la maniglia a destra
 - La voce spuntata resta al suo posto
 - Per ogni voce: foto, quantità, prezzo e nota; totale di quello che manca
 - Condivisione di una lista come testo

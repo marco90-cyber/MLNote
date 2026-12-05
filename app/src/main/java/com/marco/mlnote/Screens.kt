@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -32,6 +33,8 @@ import com.marco.mltheme.MLGroup
 import com.marco.mltheme.MLNavRow
 import com.marco.mltheme.MLSettingsScaffold
 import com.marco.mltheme.MLThemeSettingsGroup
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.time.LocalDate
 
 private val sentences = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done)
@@ -155,11 +158,20 @@ fun ListScreen(store: Store, list: NoteList, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(pad)) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { Counter(list) }
             if (list.items.isEmpty()) Empty("Scrivi qui sotto la prima voce.")
-            else LazyColumn(Modifier.fillMaxSize()) {
-                items(list.items, key = { it.id }) { item ->
-                    ItemRow(store, item,
-                        onChange = { store.putItem(list.id, it) },
-                        onClick = { editingId = item.id })
+            else {
+                val scroll = rememberLazyListState()
+                val reorder = rememberReorderableLazyListState(scroll) { from, to -> store.moveItem(list.id, from.key, to.key) }
+                LazyColumn(Modifier.fillMaxSize(), state = scroll) {
+                    items(list.items, key = { it.id }) { item ->
+                        ReorderableItem(reorder, key = item.id) { dragging ->
+                            Surface(shadowElevation = if (dragging) 6.dp else 0.dp, tonalElevation = if (dragging) 6.dp else 0.dp) {
+                                ItemRow(store, item,
+                                    handle = Modifier.draggableHandle(),
+                                    onChange = { store.putItem(list.id, it) },
+                                    onClick = { editingId = item.id })
+                            }
+                        }
+                    }
                 }
             }
         }

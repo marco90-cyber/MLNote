@@ -195,6 +195,13 @@ class Store private constructor(private val ctx: Context) {
 
     fun addItems(listId: String, items: List<Item>) = update(listId) { it.copy(items = it.items + items) }
 
+    /** Sposta la voce al posto di un'altra. */
+    fun moveItem(listId: String, fromId: Any, toId: Any) = update(listId) { l ->
+        val from = l.items.indexOfFirst { it.id == fromId }
+        val to = l.items.indexOfFirst { it.id == toId }
+        if (from < 0 || to < 0) l else l.copy(items = l.items.toMutableList().apply { add(to, removeAt(from)) })
+    }
+
     fun deleteItem(listId: String, item: Item) {
         update(listId) { l -> l.copy(items = l.items.filter { it.id != item.id }) }
         deletePhoto(item.photo)

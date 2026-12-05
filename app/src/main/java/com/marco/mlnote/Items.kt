@@ -62,7 +62,7 @@ private fun rememberPhoto(file: File, size: Int): ImageBitmap? {
 }
 
 @Composable
-fun ItemRow(store: Store, item: Item, onChange: (Item) -> Unit, onClick: () -> Unit) {
+fun ItemRow(store: Store, item: Item, handle: Modifier, onChange: (Item) -> Unit, onClick: () -> Unit) {
     var zoom by remember { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf(false) }
     val details = listOfNotNull(
@@ -72,46 +72,47 @@ fun ItemRow(store: Store, item: Item, onChange: (Item) -> Unit, onClick: () -> U
         item.note.ifBlank { null }
     ).joinToString(" · ")
     val photo = item.photo?.let { File(store.photos, it) }
-    ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        leadingContent = {
-            // trattino = ne hai solo una parte
-            val state = when {
-                item.have -> ToggleableState.On
-                item.subs.any { it.have } -> ToggleableState.Indeterminate
-                else -> ToggleableState.Off
-            }
-            TriStateCheckbox(state, onClick = { onChange(item.checked(!item.have)) })
-        },
-        headlineContent = {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(start = 8.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // trattino = ne hai solo una parte
+        val state = when {
+            item.have -> ToggleableState.On
+            item.subs.any { it.have } -> ToggleableState.Indeterminate
+            else -> ToggleableState.Off
+        }
+        TriStateCheckbox(state, onClick = { onChange(item.checked(!item.have)) })
+        Column(Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 2.dp)) {
             Text(
                 item.name,
+                style = MaterialTheme.typography.bodyLarge,
                 textDecoration = if (item.have) TextDecoration.LineThrough else null,
                 color = if (item.have) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
             )
-        },
-        supportingContent = if (details.isEmpty()) null else ({ Text(details, maxLines = 2, overflow = TextOverflow.Ellipsis) }),
-        trailingContent = if (photo == null && item.subs.isEmpty()) null else ({
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                photo?.let { f ->
-                    rememberPhoto(f, 160)?.let {
-                        Image(it, "Foto", contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).clickable { zoom = true })
-                    }
-                }
-                if (item.subs.isNotEmpty()) IconButton(onClick = { open = !open }) {
-                    Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                        if (open) "Chiudi sottomenu" else "Apri sottomenu")
-                }
+            if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        photo?.let { f ->
+            rememberPhoto(f, 160)?.let {
+                Image(it, "Foto", contentScale = ContentScale.Crop,
+                    modifier = Modifier.padding(vertical = 2.dp).size(44.dp).clip(RoundedCornerShape(10.dp)).clickable { zoom = true })
             }
-        })
-    )
+        }
+        if (item.subs.isNotEmpty()) IconButton(onClick = { open = !open }) {
+            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                if (open) "Chiudi sottomenu" else "Apri sottomenu")
+        }
+        Box(handle.size(44.dp), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.DragHandle, "Trascina per spostare", tint = MaterialTheme.colorScheme.outline)
+        }
+    }
     if (open) Column(Modifier.padding(start = 40.dp)) {
         item.subs.forEach { s ->
             Row(
                 Modifier.fillMaxWidth()
                     .toggleable(s.have, role = Role.Checkbox) { onChange(item.checkSub(s.id, it)) }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Checkbox(s.have, null)
