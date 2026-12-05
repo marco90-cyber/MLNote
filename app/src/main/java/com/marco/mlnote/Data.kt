@@ -53,6 +53,26 @@ fun parseCents(text: String): Long? {
 fun centsText(cents: Long?): String =
     cents?.let { BigDecimal.valueOf(it, 2).toPlainString().replace('.', ',') } ?: ""
 
+private val bullet = Regex("""^(?:[-*•·–]\s+|\d{1,3}[.)]\s+)""")
+private val mark = Regex("""^(✅|☑️|☑|✔️|✔|\[[xX]]|⬜|☐|\[ ?])\s*""")
+
+/**
+ * Testo incollato -> voci: una per riga; se la riga è una sola, divide su ";" o ", ".
+ * Toglie punti elenco e numeri; le righe già spuntate (✅, [x]) restano spuntate.
+ */
+fun parseItems(text: String): List<Item> {
+    var parts = text.lines().filter { it.isNotBlank() }
+    if (parts.size == 1) parts = parts[0].split(Regex(""";|,\s+"""))
+    return parts.mapNotNull { raw ->
+        var line = raw.trim().replaceFirst(bullet, "")
+        val found = mark.find(line)?.groupValues?.get(1)
+        if (found != null) line = line.replaceFirst(mark, "")
+        line = line.trim()
+        val have = found != null && found !in listOf("⬜", "☐", "[]", "[ ]")
+        if (line.isEmpty()) null else Item(name = line, have = have)
+    }
+}
+
 fun shareText(list: NoteList): String = buildString {
     appendLine("${list.name} (${list.owned} su ${list.items.size})")
     list.items.forEach {
@@ -150,6 +170,8 @@ class Store private constructor(private val ctx: Context) {
         }
         if (old?.photo != item.photo) deletePhoto(old?.photo)
     }
+
+    fun addItems(listId: String, items: List<Item>) = update(listId) { it.copy(items = it.items + items) }
 
     fun deleteItem(listId: String, item: Item) {
         update(listId) { l -> l.copy(items = l.items.filter { it.id != item.id }) }

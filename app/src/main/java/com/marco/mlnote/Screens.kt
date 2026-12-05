@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -100,6 +101,8 @@ fun ListScreen(store: Store, list: NoteList, onBack: () -> Unit) {
     var deleting by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var text by rememberSaveable { mutableStateOf("") }
+    var pasting by rememberSaveable { mutableStateOf<String?>(null) }
+    val clipboard = LocalClipboardManager.current
 
     fun add() {
         if (text.isBlank()) return
@@ -131,7 +134,13 @@ fun ListScreen(store: Store, list: NoteList, onBack: () -> Unit) {
             Surface(tonalElevation = 3.dp) {
                 OutlinedTextField(
                     value = text,
-                    onValueChange = { text = it },
+                    // incollando più righe si apre l'anteprima dell'elenco
+                    onValueChange = { if ('\n' in it) { pasting = it; text = "" } else text = it },
+                    leadingIcon = {
+                        IconButton(onClick = { pasting = clipboard.getText()?.text.orEmpty() }) {
+                            Icon(Icons.Filled.ContentPaste, "Incolla un elenco")
+                        }
+                    },
                     placeholder = { Text("Aggiungi una voce") },
                     singleLine = true,
                     shape = RoundedCornerShape(28.dp),
@@ -153,6 +162,13 @@ fun ListScreen(store: Store, list: NoteList, onBack: () -> Unit) {
                         onClick = { editingId = item.id })
                 }
             }
+        }
+    }
+
+    pasting?.let { start ->
+        PasteDialog(start, onDismiss = { pasting = null }) {
+            store.addItems(list.id, it)
+            pasting = null
         }
     }
 
@@ -187,6 +203,26 @@ fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onOk: (Str
                 keyboardOptions = sentences, keyboardActions = KeyboardActions(onDone = { ok() }))
         },
         confirmButton = { TextButton(onClick = { ok() }, enabled = name.isNotBlank()) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } })
+}
+
+@Composable
+private fun PasteDialog(initial: String, onDismiss: () -> Unit, onOk: (List<Item>) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(initial) }
+    val items = remember(text) { parseItems(text) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Incolla un elenco") },
+        text = {
+            OutlinedTextField(text, { text = it }, label = { Text("Una voce per riga") }, minLines = 5, maxLines = 10,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth())
+        },
+        confirmButton = {
+            TextButton(onClick = { onOk(items) }, enabled = items.isNotEmpty()) {
+                Text(if (items.size == 1) "Aggiungi 1 voce" else "Aggiungi ${items.size} voci")
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } })
 }
 
