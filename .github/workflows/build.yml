@@ -59,9 +59,10 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set +e
-          gradle assembleRelease --no-daemon --console=plain --stacktrace > build.log 2>&1
+          gradle testReleaseUnitTest assembleRelease --no-daemon --console=plain --stacktrace > build.log 2>&1
           code=$?
           if [ $code -ne 0 ]; then
+            grep -E 'ReceiptTest|expected:' build.log | head -6 | while IFS= read -r l; do echo "::error::$l"; done
             grep -E '^e: ' build.log | sed 's#file:///home/runner/work/[^/]*/[^/]*/##' | head -9 | while IFS= read -r l; do echo "::error::$l"; done
             echo "::error::$(grep -A10 'What went wrong' build.log | head -14 | tr '\n' '|')"
             echo "::error::$(tail -n 30 build.log | tr '\n' '|' | cut -c1-3500)"

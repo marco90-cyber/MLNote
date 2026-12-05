@@ -41,17 +41,25 @@ private fun App() {
     val store = Store.get(LocalContext.current)
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    var scanning by rememberSaveable { mutableStateOf(false) }
     val open = store.lists.find { it.id == openId }
     when {
+        scanning -> {
+            BackHandler { scanning = false }
+            ReceiptScreen(store, openId, onBack = { scanning = false }) {
+                openId = it
+                scanning = false
+            }
+        }
         settings -> {
             BackHandler { settings = false }
             SettingsScreen(store) { settings = false }
         }
         open != null -> {
             BackHandler { openId = null }
-            ListScreen(store, open) { openId = null }
+            ListScreen(store, open, onScan = { scanning = true }) { openId = null }
         }
-        else -> HomeScreen(store, onOpen = { openId = it }, onSettings = { settings = true })
+        else -> HomeScreen(store, onOpen = { openId = it }, onScan = { scanning = true }, onSettings = { settings = true })
     }
 }
 

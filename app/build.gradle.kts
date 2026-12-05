@@ -12,6 +12,8 @@ android {
         applicationId = "com.marco.mlnote"
         minSdk = 26
         targetSdk = 35
+        // solo processori ARM (telefoni e tablet): la lettura degli scontrini pesa meno
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         val build = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionCode = build
         versionName = "1.0.$build"
@@ -46,6 +48,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    testOptions { unitTests.all { it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } } }
     buildFeatures { compose = true }
     lint {
         checkReleaseBuilds = false
@@ -63,5 +66,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("sh.calvin.reorderable:reorderable:2.4.0")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    testImplementation("junit:junit:4.13.2")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
 }

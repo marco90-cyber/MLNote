@@ -40,11 +40,12 @@ import java.time.LocalDate
 private val sentences = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done)
 
 @Composable
-fun HomeScreen(store: Store, onOpen: (String) -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(store: Store, onOpen: (String) -> Unit, onScan: () -> Unit, onSettings: () -> Unit) {
     var adding by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         topBar = {
             TopAppBar(title = { Text("MLNote", fontWeight = FontWeight.SemiBold) }, actions = {
+                IconButton(onClick = onScan) { Icon(Icons.Filled.DocumentScanner, "Leggi scontrino") }
                 IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, "Impostazioni") }
             })
         },
@@ -97,7 +98,7 @@ private fun Empty(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ListScreen(store: Store, list: NoteList, onBack: () -> Unit) {
+fun ListScreen(store: Store, list: NoteList, onScan: () -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
@@ -119,6 +120,7 @@ fun ListScreen(store: Store, list: NoteList, onBack: () -> Unit) {
                 title = { Text(list.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") } },
                 actions = {
+                    IconButton(onClick = onScan) { Icon(Icons.Filled.DocumentScanner, "Leggi scontrino") }
                     IconButton(onClick = { share(ctx, list) }) { Icon(Icons.Filled.Share, "Condividi") }
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Altro") }
