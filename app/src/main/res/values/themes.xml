@@ -1,0 +1,4 @@
+<resources>
+    <style name="Theme.MLNote" parent="android:Theme.DeviceDefault.NoActionBar" />
+    <color name="ic_bg">#2F6B4F</color>
+</resources>
