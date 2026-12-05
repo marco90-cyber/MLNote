@@ -167,10 +167,14 @@ fun ListScreen(store: Store, list: NoteList, onScan: () -> Unit, onBack: () -> U
                     items(list.items, key = { it.id }) { item ->
                         ReorderableItem(reorder, key = item.id) { dragging ->
                             Surface(shadowElevation = if (dragging) 6.dp else 0.dp, tonalElevation = if (dragging) 6.dp else 0.dp) {
-                                ItemRow(store, item,
-                                    handle = Modifier.draggableHandle(),
-                                    onChange = { store.putItem(list.id, it) },
-                                    onClick = { editingId = item.id })
+                                // Surface sovrappone i figli: la Column mette il sottomenu sotto la voce
+                                val handle = Modifier.draggableHandle()
+                                Column {
+                                    ItemRow(store, item,
+                                        handle = handle,
+                                        onChange = { store.putItem(list.id, it) },
+                                        onClick = { editingId = item.id })
+                                }
                             }
                         }
                     }
