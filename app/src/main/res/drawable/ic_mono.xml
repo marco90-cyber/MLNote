@@ -1,0 +1,6 @@
+<!-- Per le icone a tema: Android usa solo la sagoma, quindi il foglio è un contorno. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M59,33H42a4,4 0,0 0,-4 4V71a4,4 0,0 0,4 4H67a4,4 0,0 0,4 -4V45zV41a4,4 0,0 0,4 4H71"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M45,53l3,3l5,-6M45,65l3,3l5,-6M60,54h4M60,66h4"/>
+</vector>
