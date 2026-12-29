@@ -10,6 +10,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.marco.mltheme.MLThemeSettings
 import org.junit.Assert.assertEquals
@@ -33,10 +34,11 @@ import java.io.File
 class ScreensTest {
     @get:Rule val rule = createEmptyComposeRule()
 
+    private val small = RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.6))
     private var n = 0
     private fun shot(name: String) {
         rule.waitForIdle()
-        captureScreenRoboImage("build/schermate/${"%02d".format(++n)}-$name.png")
+        captureScreenRoboImage("build/schermate/${"%02d".format(++n)}-$name.png", roborazziOptions = small)
     }
 
     private fun seed(ctx: Context, now: Long) {
