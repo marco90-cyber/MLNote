@@ -96,7 +96,7 @@ fun ItemRow(store: Store, item: Item, dragging: Boolean, focused: Boolean, handl
         item.note.ifBlank { null }
     ).joinToString(" · ")
     val photo = item.photo?.let { File(store.photos, it) }
-    val back by animateColorAsState(if (item.have) cs.primary.copy(alpha = 0.12f).compositeOver(cs.surfaceContainer) else cs.surfaceContainer, label = "fondo voce")
+    val back by animateColorAsState(if (item.have) cs.primaryContainer.copy(alpha = 0.6f).compositeOver(cs.surface) else cs.surfaceContainer, label = "fondo voce")
     val edge by animateColorAsState(
         if (dragging || focused) cs.primary else if (item.have) cs.primary.copy(alpha = 0.45f).compositeOver(cs.surfaceContainer) else cs.outlineVariant,
         label = "bordo voce")

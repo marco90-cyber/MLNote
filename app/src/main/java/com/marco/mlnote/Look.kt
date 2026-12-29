@@ -106,7 +106,7 @@ fun tintOf(key: String): Color {
 @Composable
 fun cardColor(key: String): Color {
     val base = MaterialTheme.colorScheme.surfaceContainer
-    return if (key.isEmpty()) base else tintOf(key).copy(alpha = 0.12f).compositeOver(base)
+    return if (key.isEmpty()) base else tintOf(key).copy(alpha = 0.14f).compositeOver(MaterialTheme.colorScheme.surface)
 }
 
 @Composable
