@@ -32,7 +32,6 @@ fun SettingsScreen(store: Store, onBack: () -> Unit) {
     val version = remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }
     MLSettingsScaffold("Impostazioni", onBack) {
         MLGroup("Aspetto di MLNote") {
-            MLSwitchRow("Colori carta", "Crema e marrone. Spento usa i colori scelti qui sotto", looks.paper, icon = Icons.Filled.Palette) { looks.paper = it }
             MLSwitchRow("Griglia", "Schede piccole nella schermata principale", looks.grid, icon = Icons.Filled.GridView) { looks.grid = it }
         }
         MLThemeSettingsGroup()

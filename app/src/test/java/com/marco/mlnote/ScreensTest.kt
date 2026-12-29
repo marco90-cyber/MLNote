@@ -17,6 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import com.marco.mltheme.MLTheme
 import com.marco.mltheme.MLThemeSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -174,7 +175,7 @@ class ScreensTest {
             it.setContent {
                 var color by remember { mutableStateOf("") }
                 var icon by remember { mutableStateOf("") }
-                PaperColors(dark = false, paper = true) { StylePicker(color, icon, { c -> color = c }, { i -> icon = i }) }
+                MLTheme { StylePicker(color, icon, { c -> color = c }, { i -> icon = i }) }
             }
         }
         rule.onNodeWithContentDescription("Verde").performClick()

@@ -83,7 +83,7 @@ fun ProgressLine(owned: Int, total: Int, color: Color, modifier: Modifier = Modi
     }
 }
 
-/** Voce della lista: scheda chiara, che diventa verde quando ce l'hai. [handle] null se ora non si può spostare. */
+/** Voce della lista: scheda chiara, che prende il colore del tema quando ce l'hai. [handle] null se ora non si può spostare. */
 @Composable
 fun ItemRow(store: Store, item: Item, dragging: Boolean, focused: Boolean, handle: Modifier?, onChange: (Item) -> Unit, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -96,9 +96,9 @@ fun ItemRow(store: Store, item: Item, dragging: Boolean, focused: Boolean, handl
         item.note.ifBlank { null }
     ).joinToString(" · ")
     val photo = item.photo?.let { File(store.photos, it) }
-    val back by animateColorAsState(if (item.have) cs.tertiaryContainer else cs.surfaceContainer, label = "fondo voce")
+    val back by animateColorAsState(if (item.have) cs.primary.copy(alpha = 0.12f).compositeOver(cs.surfaceContainer) else cs.surfaceContainer, label = "fondo voce")
     val edge by animateColorAsState(
-        if (dragging || focused) cs.primary else if (item.have) cs.tertiary.copy(alpha = 0.5f).compositeOver(cs.tertiaryContainer) else cs.outlineVariant,
+        if (dragging || focused) cs.primary else if (item.have) cs.primary.copy(alpha = 0.45f).compositeOver(cs.surfaceContainer) else cs.outlineVariant,
         label = "bordo voce")
     val ink by animateColorAsState(if (item.have) cs.onSurfaceVariant else cs.onSurface, label = "testo voce")
     Column(Modifier.shadow(if (dragging) 8.dp else 0.dp, RoundedCornerShape(16.dp)).paperCard(back, edge)) {

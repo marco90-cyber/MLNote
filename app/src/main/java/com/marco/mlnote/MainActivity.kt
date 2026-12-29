@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            MLTheme { PaperColors(dark, Looks.get(LocalContext.current).paper) { App(asked) } }
+            MLTheme { App(asked) }
         }
     }
 

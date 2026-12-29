@@ -296,7 +296,7 @@ private fun Hits(hits: List<Hit>, pad: PaddingValues, onOpen: (String, String?) 
                     Text(if (l.archived) "$where · in archivio" else where, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 }
                 if (item != null) Text(if (item.have) "Ce l’hai" else "Manca", style = MaterialTheme.typography.labelMedium,
-                    color = if (item.have) cs.tertiary else cs.onSurfaceVariant)
+                    color = if (item.have) cs.primary else cs.onSurfaceVariant)
             }
         }
     }

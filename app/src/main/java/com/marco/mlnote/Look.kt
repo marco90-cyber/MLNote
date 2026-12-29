@@ -50,13 +50,7 @@ import kotlin.math.roundToInt
 /** Scelte grafiche di MLNote, oltre a quelle di MLTheme. */
 class Looks private constructor(ctx: Context) {
     private val sp = ctx.applicationContext.getSharedPreferences("aspetto", Context.MODE_PRIVATE)
-    private var _paper by mutableStateOf(sp.getBoolean("paper", true))
     private var _grid by mutableStateOf(sp.getBoolean("grid", false))
-
-    /** Colori "carta" al posto di quelli di MLTheme. */
-    var paper: Boolean
-        get() = _paper
-        set(v) { _paper = v; sp.edit().putBoolean("paper", v).apply() }
 
     /** Schermata principale a griglia invece che a schede larghe. */
     var grid: Boolean
@@ -67,49 +61,6 @@ class Looks private constructor(ctx: Context) {
         private var instance: Looks? = null
         fun get(ctx: Context) = instance ?: Looks(ctx).also { instance = it }
     }
-}
-
-private val paperLight = lightColorScheme(
-    primary = Color(0xFF6F4E2E), onPrimary = Color.White,
-    primaryContainer = Color(0xFFE8D8C6), onPrimaryContainer = Color(0xFF3A2612),
-    secondary = Color(0xFF75614D), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFEADFD2), onSecondaryContainer = Color(0xFF4A3521),
-    tertiary = Color(0xFF3F7A5B), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFE6F3E9), onTertiaryContainer = Color(0xFF14382A),
-    background = Color(0xFFF7F1EA), onBackground = Color(0xFF3B2C1E),
-    surface = Color(0xFFF7F1EA), onSurface = Color(0xFF3B2C1E),
-    surfaceVariant = Color(0xFFE8DDD0), onSurfaceVariant = Color(0xFF6E5B48),
-    surfaceTint = Color(0xFF6F4E2E),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFBF6EF),
-    surfaceContainer = Color(0xFFFFFCF7), surfaceContainerHigh = Color(0xFFF0E8DD),
-    surfaceContainerHighest = Color(0xFFE8DDD0),
-    inverseSurface = Color(0xFF3B2C1E), inverseOnSurface = Color(0xFFF7F1EA), inversePrimary = Color(0xFFEBC79F),
-    outline = Color(0xFF9A8671), outlineVariant = Color(0xFFE2D6C8)
-)
-
-private val paperDark = darkColorScheme(
-    primary = Color(0xFFD9B48C), onPrimary = Color(0xFF3D2810),
-    primaryContainer = Color(0xFF4A3825), onPrimaryContainer = Color(0xFFF3DFC9),
-    secondary = Color(0xFFC7B5A2), onSecondary = Color(0xFF33281D),
-    secondaryContainer = Color(0xFF3E3226), onSecondaryContainer = Color(0xFFEBDCCB),
-    tertiary = Color(0xFF8CC5A5), onTertiary = Color(0xFF0F3424),
-    tertiaryContainer = Color(0xFF1F3328), onTertiaryContainer = Color(0xFFCDEBD8),
-    background = Color(0xFF1B1611), onBackground = Color(0xFFEFE4D8),
-    surface = Color(0xFF1B1611), onSurface = Color(0xFFEFE4D8),
-    surfaceVariant = Color(0xFF3C3227), onSurfaceVariant = Color(0xFFC7B5A2),
-    surfaceTint = Color(0xFFD9B48C),
-    surfaceContainerLowest = Color(0xFF14100C), surfaceContainerLow = Color(0xFF211A14),
-    surfaceContainer = Color(0xFF261F18), surfaceContainerHigh = Color(0xFF31281F),
-    surfaceContainerHighest = Color(0xFF3C3227),
-    inverseSurface = Color(0xFFEFE4D8), inverseOnSurface = Color(0xFF3B2C1E), inversePrimary = Color(0xFF6F4E2E),
-    outline = Color(0xFF8F7D6B), outlineVariant = Color(0xFF43382D)
-)
-
-/** Da usare dentro MLTheme: mette i colori "carta" lasciando interruttori e resto del tema. */
-@Composable
-fun PaperColors(dark: Boolean, paper: Boolean, content: @Composable () -> Unit) {
-    val scheme = if (!paper) MaterialTheme.colorScheme else if (dark) paperDark else paperLight
-    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, content = content)
 }
 
 /** Colori che si possono dare a una lista: chiave, nome, tinta per tema chiaro e scuro. */
@@ -264,12 +215,12 @@ fun SwipeRow(have: Boolean, modifier: Modifier = Modifier, onCheck: () -> Unit, 
         val right = offset.value > 0
         if (offset.value != 0f) Box(
             Modifier.matchParentSize().clip(RoundedCornerShape(16.dp))
-                .background(if (right) cs.tertiaryContainer else cs.errorContainer).padding(horizontal = 24.dp),
+                .background(if (right) cs.primaryContainer else cs.errorContainer).padding(horizontal = 24.dp),
             contentAlignment = if (right) Alignment.CenterStart else Alignment.CenterEnd
         ) {
             Icon(
                 if (!right) Icons.Filled.Delete else if (have) Icons.Filled.RemoveDone else Icons.Filled.DoneAll, null,
-                tint = if (right) cs.onTertiaryContainer else cs.onErrorContainer,
+                tint = if (right) cs.onPrimaryContainer else cs.onErrorContainer,
                 modifier = Modifier.scale(if (armed) 1.2f else 0.9f))
         }
         Box(
