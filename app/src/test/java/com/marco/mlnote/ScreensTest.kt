@@ -1,0 +1,170 @@
+package com.marco.mlnote
+
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import com.marco.mltheme.MLThemeSettings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Usa l'app come farebbe una persona e fotografa le schermate in app/build/schermate. */
+@OptIn(ExperimentalTestApi::class, ExperimentalRoborazziApi::class)
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "it-w411dp-h891dp-xhdpi")
+class ScreensTest {
+    @get:Rule val rule = createEmptyComposeRule()
+
+    private var n = 0
+    private fun shot(name: String) {
+        rule.waitForIdle()
+        captureScreenRoboImage("build/schermate/${"%02d".format(++n)}-$name.png")
+    }
+
+    private fun seed(ctx: Context, now: Long) {
+        val photos = File(ctx.filesDir, "photos").apply { mkdirs() }
+        File(photos, "mele.jpg").outputStream().use {
+            Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFC0503A.toInt()) }.compress(Bitmap.CompressFormat.JPEG, 90, it)
+        }
+        val lists = listOf(
+            NoteList("spesa", "Spesa", listOf(
+                Item("mele", "Mele", qty = 2, cents = 250, photo = "mele.jpg", category = "Frutta"),
+                Item("uva", "Uva", have = true, category = "Frutta"),
+                Item("latte", "Latte", have = true, cents = 139, category = "Frigo"),
+                Item("form", "Formaggi", category = "Frigo", note = "per sabato", subs = listOf(Sub("s1", "Mozzarella", true), Sub("s2", "Grana"))),
+                Item("pane", "Pane", cents = 320, category = "Forno")), icon = "cart", pinned = true, edited = now,
+                reminder = Reminder(now + 86_400_000)),
+            NoteList("viaggio", "Valigia", listOf(Item(name = "Caricatore", have = true), Item(name = "Documenti"), Item(name = "Spazzolino")),
+                color = "blue", icon = "trip", edited = now - 90_000_000),
+            NoteList("film", "Film da vedere", listOf(Item(name = "Film uno"), Item(name = "Film due", have = true)), color = "purple", icon = "movie"),
+            NoteList("regali", "Regali", color = "pink", icon = "gift"),
+            NoteList("n1", "Wi-Fi al mare", isNote = true, body = "Router dietro al televisore.", pinned = true, edited = now),
+            NoteList("n2", "", isNote = true, body = "Ricetta del pane\n500 g di farina\n350 ml di acqua", color = "orange", edited = now),
+            NoteList("suona", "Medico", isNote = true, body = "Portare gli esami", reminder = Reminder(now + 60_000)))
+        File(ctx.filesDir, "liste.json").writeText(toJson(lists))
+    }
+
+    @Test fun giroCompleto() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        shadowOf(ctx as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        seed(ctx, System.currentTimeMillis())
+        MLThemeSettings.get(ctx).theme = "light"
+        val store = Store.get(ctx)
+        ActivityScenario.launch(MainActivity::class.java)
+        shot("liste")
+
+        rule.onNodeWithContentDescription("Vedi a griglia").performClick()
+        shot("griglia")
+        rule.onNodeWithContentDescription("Vedi a schede larghe").performClick()
+        rule.onNode(hasText("Note") and hasClickAction()).performClick()
+        shot("note")
+        rule.onNode(hasText("Wi-Fi al mare") and hasClickAction()).performClick()
+        rule.onNodeWithText("Router dietro al televisore.").performTextInput("Password: casa. ")
+        rule.mainClock.advanceTimeBy(600)
+        shot("nota-aperta")
+        rule.onNodeWithContentDescription("Indietro").performClick()
+        assertTrue(store.find("n1")!!.body.contains("Password"))
+
+        // una nota lasciata vuota non resta
+        val before = store.lists.size
+        rule.onNodeWithContentDescription("Nuova nota").performClick()
+        rule.waitForIdle()
+        assertEquals(before + 1, store.lists.size)
+        rule.onNodeWithContentDescription("Indietro").performClick()
+        rule.waitForIdle()
+        assertEquals(before, store.lists.size)
+
+        rule.onNode(hasText("Liste") and hasClickAction()).performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("latte")
+        shot("ricerca")
+        rule.onNode(hasText("Latte") and hasClickAction()).performClick()
+        shot("lista")
+
+        // spunta, trascinamenti e annulla
+        rule.onNodeWithContentDescription("Pane").performClick()
+        rule.waitForIdle()
+        assertTrue(store.find("spesa")!!.items.first { it.id == "pane" }.have)
+        rule.onNodeWithText("Pane").performTouchInput { swipe(center, center + androidx.compose.ui.geometry.Offset(500f, 0f), 300) }
+        rule.waitForIdle()
+        assertFalse(store.find("spesa")!!.items.first { it.id == "pane" }.have)
+        rule.onNodeWithText("Uva").performTouchInput { swipe(center, center + androidx.compose.ui.geometry.Offset(-500f, 0f), 300) }
+        rule.waitForIdle()
+        assertNull(store.find("spesa")!!.items.find { it.id == "uva" })
+        shot("eliminata")
+        rule.onNodeWithText("Annulla").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("mele", "uva", "latte", "form", "pane"), store.find("spesa")!!.items.map { it.id })
+
+        rule.onNodeWithContentDescription("Apri sottomenu").performClick()
+        rule.onNodeWithText("Mancanti 3").performClick()
+        shot("mancanti")
+        rule.onNodeWithText("Tutte 5").performClick()
+
+        rule.onNode(hasSetTextAction()).performTextInput("Pere")
+        rule.onNodeWithContentDescription("Aggiungi").performClick()
+        rule.waitForIdle()
+        assertEquals("", store.find("spesa")!!.items.last().category)
+
+        rule.onNodeWithText("Mele").performClick()
+        shot("voce")
+        rule.onNodeWithText("Annulla").performScrollTo().performClick()
+        rule.waitForIdle()
+
+        rule.onNodeWithContentDescription("Altro").performClick()
+        shot("menu")
+        rule.onNodeWithText("Promemoria").performClick()
+        shot("promemoria")
+        rule.onNodeWithText("Annulla").performClick()
+        rule.onNodeWithContentDescription("Altro").performClick()
+        rule.onNodeWithText("Nome, colore e icona").performClick()
+        rule.onNodeWithContentDescription("Verde").performClick()
+        shot("stile")
+        rule.onNodeWithText("OK").performClick()
+        shot("lista-verde")
+        assertEquals("green", store.find("spesa")!!.color)
+
+        rule.onNodeWithContentDescription("Altro").performClick()
+        rule.onNodeWithText("Sposta nel cestino").performClick()
+        rule.waitForIdle()
+        assertNotNull(store.find("spesa")!!.trashedAt)
+        rule.onNodeWithText("Annulla").performClick()
+        rule.waitForIdle()
+        assertNull(store.find("spesa")!!.trashedAt)
+        rule.onNodeWithContentDescription("Cancella ricerca").performClick()
+
+        // promemoria: la sveglia è sul più vicino, e quando suona arriva la notifica
+        val next = shadowOf(ctx.getSystemService(AlarmManager::class.java)).nextScheduledAlarm!!
+        assertEquals(store.find("suona")!!.reminder!!.next, next.triggerAtMs)
+        rule.runOnUiThread { store.update("suona") { it.copy(reminder = Reminder(System.currentTimeMillis() - 1000)) } }
+        rule.runOnUiThread { Reminders.fireDue(ctx, store) }
+        assertNull(store.find("suona")!!.reminder)
+        assertEquals(1, shadowOf(ctx.getSystemService(NotificationManager::class.java)).size())
+
+        rule.onNodeWithContentDescription("Tema scuro").performClick()
+        shot("liste-scure")
+        rule.onNode(hasText("Spesa") and hasClickAction()).performClick()
+        shot("lista-scura")
+        rule.onNodeWithContentDescription("Indietro").performClick()
+        rule.onNodeWithContentDescription("Altro").performClick()
+        rule.onNodeWithText("Impostazioni").performClick()
+        shot("impostazioni")
+    }
+}

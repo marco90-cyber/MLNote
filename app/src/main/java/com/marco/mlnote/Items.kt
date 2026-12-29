@@ -7,7 +7,20 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.unit.Dp
+import com.marco.mltheme.Motion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -61,8 +74,19 @@ private fun rememberPhoto(file: File, size: Int): ImageBitmap? {
     return image
 }
 
+/** Numero di avanzamento, animato. */
 @Composable
-fun ItemRow(store: Store, item: Item, handle: Modifier, onChange: (Item) -> Unit, onClick: () -> Unit) {
+fun ProgressLine(owned: Int, total: Int, color: Color, modifier: Modifier = Modifier, height: Dp = 6.dp) {
+    val part by animateFloatAsState(if (total == 0) 0f else owned.toFloat() / total, tween(Motion.ALL_APPS_OPEN, easing = Motion.Emphasized), label = "avanzamento")
+    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(part).clip(CircleShape).background(color))
+    }
+}
+
+/** Voce della lista: scheda chiara, che diventa verde quando ce l'hai. [handle] null se ora non si può spostare. */
+@Composable
+fun ItemRow(store: Store, item: Item, dragging: Boolean, focused: Boolean, handle: Modifier?, onChange: (Item) -> Unit, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
     var zoom by remember { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf(false) }
     val details = listOfNotNull(
@@ -72,54 +96,59 @@ fun ItemRow(store: Store, item: Item, handle: Modifier, onChange: (Item) -> Unit
         item.note.ifBlank { null }
     ).joinToString(" · ")
     val photo = item.photo?.let { File(store.photos, it) }
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(start = 8.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // trattino = ne hai solo una parte
-        val state = when {
-            item.have -> ToggleableState.On
-            item.subs.any { it.have } -> ToggleableState.Indeterminate
-            else -> ToggleableState.Off
-        }
-        TriStateCheckbox(state, onClick = { onChange(item.checked(!item.have)) })
-        Column(Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 2.dp)) {
-            Text(
-                item.name,
-                style = MaterialTheme.typography.bodyLarge,
-                textDecoration = if (item.have) TextDecoration.LineThrough else null,
-                color = if (item.have) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
-            )
-            if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        photo?.let { f ->
-            rememberPhoto(f, 160)?.let {
-                Image(it, "Foto", contentScale = ContentScale.Crop,
-                    modifier = Modifier.padding(vertical = 2.dp).size(44.dp).clip(RoundedCornerShape(10.dp)).clickable { zoom = true })
+    val back by animateColorAsState(if (item.have) cs.tertiaryContainer else cs.surfaceContainer, label = "fondo voce")
+    val edge by animateColorAsState(
+        if (dragging || focused) cs.primary else if (item.have) cs.tertiary.copy(alpha = 0.5f).compositeOver(cs.tertiaryContainer) else cs.outlineVariant,
+        label = "bordo voce")
+    val ink by animateColorAsState(if (item.have) cs.onSurfaceVariant else cs.onSurface, label = "testo voce")
+    Column(Modifier.shadow(if (dragging) 8.dp else 0.dp, RoundedCornerShape(16.dp)).paperCard(back, edge)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // trattino = ne hai solo una parte
+            val state = when {
+                item.have -> ToggleableState.On
+                item.subs.any { it.have } -> ToggleableState.Indeterminate
+                else -> ToggleableState.Off
+            }
+            Check(state, item.name) { onChange(item.checked(!item.have)) }
+            Column(Modifier.weight(1f).padding(end = 8.dp, top = 4.dp, bottom = 4.dp)) {
+                Text(item.name, style = MaterialTheme.typography.bodyLarge, color = ink,
+                    textDecoration = if (item.have) TextDecoration.LineThrough else null)
+                if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            photo?.let { f ->
+                rememberPhoto(f, 240)?.let {
+                    Image(it, "Foto", contentScale = ContentScale.Crop,
+                        modifier = Modifier.padding(vertical = 6.dp).size(64.dp).clip(RoundedCornerShape(12.dp)).clickable { zoom = true })
+                }
+            }
+            if (item.subs.isNotEmpty()) IconButton(onClick = { open = !open }) {
+                val turn by animateFloatAsState(if (open) 180f else 0f, label = "freccia")
+                Icon(Icons.Filled.ExpandMore, if (open) "Chiudi sottomenu" else "Apri sottomenu", Modifier.rotate(turn), tint = cs.onSurfaceVariant)
+            }
+            if (handle != null) Box(handle.size(44.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.DragIndicator, "Trascina per spostare", tint = cs.outline)
             }
         }
-        if (item.subs.isNotEmpty()) IconButton(onClick = { open = !open }) {
-            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                if (open) "Chiudi sottomenu" else "Apri sottomenu")
-        }
-        Box(handle.size(44.dp), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.DragHandle, "Trascina per spostare", tint = MaterialTheme.colorScheme.outline)
-        }
-    }
-    if (open) Column(Modifier.padding(start = 40.dp)) {
-        item.subs.forEach { s ->
-            Row(
-                Modifier.fillMaxWidth()
-                    .toggleable(s.have, role = Role.Checkbox) { onChange(item.checkSub(s.id, it)) }
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Checkbox(s.have, null)
-                Spacer(Modifier.width(16.dp))
-                Text(s.name,
-                    textDecoration = if (s.have) TextDecoration.LineThrough else null,
-                    color = if (s.have) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+        AnimatedVisibility(open && item.subs.isNotEmpty()) {
+            Column(Modifier.padding(start = 34.dp, end = 12.dp, bottom = 6.dp)) {
+                item.subs.forEach { s ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .toggleable(s.have, role = Role.Checkbox) { onChange(item.checkSub(s.id, it)) }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(if (s.have) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank, null, Modifier.size(20.dp),
+                            tint = if (s.have) cs.primary else cs.outline)
+                        Text(s.name, Modifier.padding(start = 10.dp),
+                            textDecoration = if (s.have) TextDecoration.LineThrough else null,
+                            color = if (s.have) cs.onSurfaceVariant else cs.onSurface)
+                    }
+                }
             }
         }
     }
@@ -132,15 +161,15 @@ fun ItemRow(store: Store, item: Item, handle: Modifier, onChange: (Item) -> Unit
 }
 
 @Composable
-fun ItemEditor(store: Store, item: Item, onDismiss: () -> Unit, onSave: (Item) -> Unit, onDelete: () -> Unit) {
+fun ItemEditor(store: Store, item: Item, categories: List<String>, onDismiss: () -> Unit, onSave: (Item) -> Unit, onDelete: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var name by rememberSaveable(item.id) { mutableStateOf(item.name) }
     var qty by rememberSaveable(item.id) { mutableIntStateOf(item.qty) }
     var price by rememberSaveable(item.id) { mutableStateOf(centsText(item.cents)) }
     var note by rememberSaveable(item.id) { mutableStateOf(item.note) }
+    var category by rememberSaveable(item.id) { mutableStateOf(item.category) }
     var photo by rememberSaveable(item.id) { mutableStateOf(item.photo) }
-    var deleting by rememberSaveable { mutableStateOf(false) }
     var subs by rememberSaveable(item.id, stateSaver = subsSaver) { mutableStateOf(item.subs) }
     var newSub by rememberSaveable(item.id) { mutableStateOf("") }
 
@@ -195,6 +224,12 @@ fun ItemEditor(store: Store, item: Item, onDismiss: () -> Unit, onSave: (Item) -
             }
             OutlinedTextField(note, { note = it }, label = { Text("Nota") }, keyboardOptions = text,
                 modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(category, { category = it }, label = { Text("Categoria") }, placeholder = { Text("Es. Frutta") }, singleLine = true,
+                keyboardOptions = text, modifier = Modifier.fillMaxWidth())
+            if (categories.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // toccando quella già scelta si toglie
+                categories.forEach { c -> FilterChip(category == c, { category = if (category == c) "" else c }, { Text(c) }) }
+            }
             Text("Sottomenu", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             subs.forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -224,19 +259,14 @@ fun ItemEditor(store: Store, item: Item, onDismiss: () -> Unit, onSave: (Item) -
                 if (photo != null) IconButton(onClick = { setPhoto(null) }) { Icon(Icons.Filled.HideImage, "Togli foto") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { deleting = true }) { Text("Elimina", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { setPhoto(item.photo); onDelete() }) { Text("Elimina", color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { cancel() }) { Text("Annulla") }
                 Button(enabled = name.isNotBlank() && priceOk, onClick = {
-                    onSave(item.copy(name = name.trim(), qty = qty, cents = parseCents(price), note = note.trim(), photo = photo,
+                    onSave(item.copy(name = name.trim(), qty = qty, cents = parseCents(price), note = note.trim(), photo = photo, category = category.trim(),
                         subs = withNewSub()).synced())
                 }) { Text("Salva") }
             }
         }
-    }
-    if (deleting) Confirm("Eliminare “${item.name}”?", onDismiss = { deleting = false }) {
-        deleting = false
-        setPhoto(item.photo)
-        onDelete()
     }
 }

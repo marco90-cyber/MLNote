@@ -7,7 +7,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -23,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.google.mlkit.vision.common.InputImage
@@ -101,7 +99,8 @@ fun ReceiptScreen(store: Store, startId: String?, onBack: () -> Unit, onDone: (S
 
     val chosen = drafts.filter { it.use && it.name.isNotBlank() }
     val valid = chosen.isNotEmpty() && chosen.all { it.price.isBlank() || parseCents(it.price) != null }
-    val existing = store.lists.find { it.id == target }
+    val lists = store.lists.filter { it.active && !it.isNote || it.id == startId }
+    val existing = lists.find { it.id == target }
 
     fun confirm() {
         val items = chosen.map {
@@ -112,14 +111,16 @@ fun ReceiptScreen(store: Store, startId: String?, onBack: () -> Unit, onDone: (S
         onDone(id)
     }
 
+    val cs = MaterialTheme.colorScheme
     Scaffold(
+        containerColor = cs.surface,
         topBar = {
             TopAppBar(
                 title = { Text("Leggi scontrino") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") } })
         },
         bottomBar = {
-            if (drafts.isNotEmpty()) Surface(tonalElevation = 3.dp) {
+            if (drafts.isNotEmpty()) Surface(color = cs.surfaceContainer) {
                 Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp)) {
                     Box {
                         OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
@@ -128,8 +129,8 @@ fun ReceiptScreen(store: Store, startId: String?, onBack: () -> Unit, onDone: (S
                         }
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem(text = { Text("Lista nuova") }, onClick = { target = null; menu = false })
-                            store.lists.forEach { l ->
-                                DropdownMenuItem(text = { Text(l.name) }, onClick = { target = l.id; menu = false })
+                            lists.forEach { l ->
+                                DropdownMenuItem(text = { Text(l.title) }, onClick = { target = l.id; menu = false })
                             }
                         }
                     }
@@ -153,16 +154,14 @@ fun ReceiptScreen(store: Store, startId: String?, onBack: () -> Unit, onDone: (S
                 }) { Icon(Icons.Filled.Image, null); Spacer(Modifier.width(6.dp)); Text("Galleria") }
             }
             if (reading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
-            if (drafts.isEmpty()) Text(
-                "Fotografa lo scontrino disteso, dritto e ben illuminato.\nPoi controlla le voci prima di aggiungerle.",
-                textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(32.dp)
-            ) else LazyColumn(Modifier.fillMaxSize()) {
+            if (drafts.isEmpty()) Empty(Icons.Filled.DocumentScanner,
+                "Fotografa lo scontrino disteso, dritto e ben illuminato.\nPoi controlla le voci prima di aggiungerle.")
+            else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(drafts) { index, d ->
                     fun change(new: Draft) {
                         drafts = drafts.mapIndexed { i, old -> if (i == index) new else old }
                     }
-                    Row(Modifier.padding(start = 4.dp, end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.paperCard(cs.surfaceContainer, cs.outlineVariant).padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(d.use, { change(d.copy(use = it)) })
                         Column(Modifier.weight(1f)) {
                             OutlinedTextField(d.name, { change(d.copy(name = it)) }, label = { Text("Nome") },

@@ -35,7 +35,9 @@ data class Item(
     val cents: Long? = null,
     val note: String = "",
     val photo: String? = null,
-    val subs: List<Sub> = emptyList()
+    val subs: List<Sub> = emptyList(),
+    /** Reparto dentro la lista ("Frutta"), vuoto se non indicato. */
+    val category: String = ""
 ) {
     /** Con le sotto-voci la spunta è automatica: c'è solo se le hai tutte. */
     fun synced() = if (subs.isEmpty()) this else copy(have = subs.all { it.have })
@@ -47,9 +49,73 @@ data class Item(
         copy(subs = subs.map { if (it.id == id) it.copy(have = value) else it }).synced()
 }
 
-data class NoteList(val id: String = newId(), val name: String, val items: List<Item> = emptyList()) {
+enum class Filter { ALL, MISSING, HAVE }
+
+/** Ordinamenti di una lista; "manual" è quello in cui si trascinano le voci. */
+val SORTS = listOf("manual" to "Come le ho messe", "missing" to "Prima le mancanti", "name" to "Per nome", "price" to "Per prezzo")
+
+/** Una lista con le spunte oppure, se [isNote], una nota di testo libero ([body]). */
+data class NoteList(
+    val id: String = newId(),
+    val name: String,
+    val items: List<Item> = emptyList(),
+    val isNote: Boolean = false,
+    val body: String = "",
+    val color: String = "",
+    val icon: String = "",
+    val pinned: Boolean = false,
+    val archived: Boolean = false,
+    /** Quando è finita nel cestino, null se non c'è. */
+    val trashedAt: Long? = null,
+    val reminder: Reminder? = null,
+    val sort: String = "manual",
+    /** Ultima modifica; 0 per le liste create prima che venisse salvata. */
+    val edited: Long = 0
+) {
     val owned get() = items.count { it.have }
     val missingCents get() = items.filter { !it.have }.sumOf { (it.cents ?: 0) * it.qty }
+    /** Visibile nella schermata principale. */
+    val active get() = trashedAt == null && !archived
+    val categories get() = items.map { it.category }.distinct()
+    val title get() = name.ifBlank { body.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: "Senza titolo" }
+
+    /** Voci raccolte per categoria, nell'ordine in cui compaiono le categorie. */
+    fun grouped(): List<Item> = items.groupBy { it.category }.values.flatten()
+
+    /** Voci da mostrare, già raggruppate, filtrate e ordinate dentro ogni categoria. */
+    fun shown(filter: Filter): List<Item> = items.groupBy { it.category }.values.flatMap { group ->
+        val kept = group.filter { filter == Filter.ALL || it.have == (filter == Filter.HAVE) }
+        when (sort) {
+            "missing" -> kept.sortedBy { it.have }
+            "name" -> kept.sortedBy { it.name.lowercase() }
+            "price" -> kept.sortedByDescending { (it.cents ?: -1) * it.qty }
+            else -> kept
+        }
+    }
+
+    /** Sposta una voce al posto di un'altra; se cambia gruppo ne prende la categoria. */
+    fun moved(fromId: Any, toId: Any): NoteList {
+        val all = grouped().toMutableList()
+        val from = all.indexOfFirst { it.id == fromId }
+        val to = all.indexOfFirst { it.id == toId }
+        if (from < 0 || to < 0) return this
+        val category = all[to].category
+        all.add(to, all.removeAt(from).copy(category = category))
+        return copy(items = all)
+    }
+}
+
+/** Risultato della ricerca: [item] è null se ha trovato il nome della lista o la nota. */
+data class Hit(val list: NoteList, val item: Item? = null)
+
+fun search(lists: List<NoteList>, query: String): List<Hit> {
+    val q = query.trim()
+    if (q.isEmpty()) return emptyList()
+    fun String.has() = contains(q, ignoreCase = true)
+    return lists.filter { it.trashedAt == null }.flatMap { l ->
+        val own = if (l.name.has() || l.body.has()) listOf(Hit(l)) else emptyList()
+        own + l.items.filter { i -> i.name.has() || i.note.has() || i.category.has() || i.subs.any { it.name.has() } }.map { Hit(l, it) }
+    }
 }
 
 fun euro(cents: Long): String =
@@ -71,23 +137,40 @@ private val mark = Regex("""^(✅|☑️|☑|✔️|✔|\[[xX]]|⬜|☐|\[ ?])\s
 /**
  * Testo incollato -> voci: una per riga; se la riga è una sola, divide su ";" o ", ".
  * Toglie punti elenco e numeri; le righe già spuntate (✅, [x]) restano spuntate.
+ * Una riga che finisce con ":" è la categoria delle voci che seguono.
  */
 fun parseItems(text: String): List<Item> {
     var parts = text.lines().filter { it.isNotBlank() }
     if (parts.size == 1) parts = parts[0].split(Regex(""";|,\s+"""))
+    var category = ""
     return parts.mapNotNull { raw ->
         var line = raw.trim().replaceFirst(bullet, "")
         val found = mark.find(line)?.groupValues?.get(1)
         if (found != null) line = line.replaceFirst(mark, "")
         line = line.trim()
         val have = found != null && found !in listOf("⬜", "☐", "[]", "[ ]")
-        if (line.isEmpty()) null else Item(name = line, have = have)
+        if (found == null && parts.size > 1 && line.length > 1 && line.endsWith(":")) {
+            category = line.dropLast(1).trim()
+            return@mapNotNull null
+        }
+        if (line.isEmpty()) null else Item(name = line, have = have, category = category)
     }
 }
 
 fun shareText(list: NoteList): String = buildString {
+    if (list.isNote) {
+        if (list.name.isNotBlank()) appendLine(list.name).appendLine()
+        append(list.body)
+        return@buildString
+    }
     appendLine("${list.name} (${list.owned} su ${list.items.size})")
-    list.items.forEach {
+    var category = ""
+    // le voci senza categoria vanno per prime, così non finiscono sotto quella di un'altra
+    list.grouped().sortedBy { it.category.isNotEmpty() }.forEach {
+        if (it.category != category) {
+            category = it.category
+            appendLine("$category:")
+        }
         append(if (it.have) "✅ " else "⬜ ")
         append(it.name)
         if (it.qty > 1) append(" ×${it.qty}")
@@ -99,13 +182,18 @@ fun shareText(list: NoteList): String = buildString {
     if (list.missingCents > 0) appendLine("Da prendere: ${euro(list.missingCents)}")
 }
 
-private fun toJson(lists: List<NoteList>): String = JSONObject().put("version", 1).put("lists", JSONArray().apply {
+internal fun toJson(lists: List<NoteList>): String = JSONObject().put("version", 1).put("lists", JSONArray().apply {
     lists.forEach { l ->
-        put(JSONObject().put("id", l.id).put("name", l.name).put("items", JSONArray().apply {
+        put(JSONObject().put("id", l.id).put("name", l.name)
+            .put("isNote", l.isNote).put("body", l.body).put("color", l.color).put("icon", l.icon)
+            .put("pinned", l.pinned).put("archived", l.archived).put("trashedAt", l.trashedAt)
+            .put("sort", l.sort).put("edited", l.edited)
+            .put("reminder", l.reminder?.let { JSONObject().put("first", it.first).put("repeat", it.repeat).put("next", it.next) })
+            .put("items", JSONArray().apply {
             l.items.forEach { i ->
                 put(
                     JSONObject().put("id", i.id).put("name", i.name).put("have", i.have).put("qty", i.qty)
-                        .put("cents", i.cents).put("note", i.note).put("photo", i.photo)
+                        .put("cents", i.cents).put("note", i.note).put("photo", i.photo).put("category", i.category)
                         .put("subs", JSONArray().apply {
                             i.subs.forEach { s -> put(JSONObject().put("id", s.id).put("name", s.name).put("have", s.have)) }
                         })
@@ -115,12 +203,25 @@ private fun toJson(lists: List<NoteList>): String = JSONObject().put("version", 
     }
 }).toString()
 
-private fun fromJson(text: String): List<NoteList> {
+internal fun fromJson(text: String): List<NoteList> {
     val arr = JSONObject(text).getJSONArray("lists")
     return List(arr.length()) { a ->
         val l = arr.getJSONObject(a)
         val items = l.getJSONArray("items")
-        NoteList(l.getString("id"), l.getString("name"), List(items.length()) { b ->
+        NoteList(
+            id = l.getString("id"),
+            name = l.getString("name"),
+            isNote = l.optBoolean("isNote"),
+            body = l.optString("body"),
+            color = l.optString("color"),
+            icon = l.optString("icon"),
+            pinned = l.optBoolean("pinned"),
+            archived = l.optBoolean("archived"),
+            trashedAt = if (l.has("trashedAt")) l.getLong("trashedAt") else null,
+            reminder = l.optJSONObject("reminder")?.let { Reminder(it.getLong("first"), it.optString("repeat", "no"), it.getLong("next")) },
+            sort = l.optString("sort", "manual"),
+            edited = l.optLong("edited"),
+            items = List(items.length()) { b ->
             val i = items.getJSONObject(b)
             Item(
                 id = i.getString("id"),
@@ -136,7 +237,8 @@ private fun fromJson(text: String): List<NoteList> {
                         val o = s.getJSONObject(c)
                         Sub(o.getString("id"), o.getString("name"), o.optBoolean("have"))
                     }
-                }.orEmpty()
+                }.orEmpty(),
+                category = i.optString("category")
             )
         })
     }
@@ -148,6 +250,23 @@ class Store private constructor(private val ctx: Context) {
 
     var lists by mutableStateOf(load())
         private set
+
+    init {
+        if (file.baseFile.exists() && lists.isNotEmpty()) cleanup()
+        Reminders.schedule(ctx, lists)
+    }
+
+    /** All'avvio: svuota il cestino dopo 30 giorni e toglie le foto che nessuna voce usa più. */
+    private fun cleanup() {
+        val now = System.currentTimeMillis()
+        val kept = lists.filter { it.trashedAt == null || now - it.trashedAt < TRASH_DAYS * DAY }
+        if (kept.size != lists.size) save(kept)
+        // con un file rovinato messo da parte, le sue foto servono ancora
+        if (ctx.filesDir.list().orEmpty().any { it.startsWith("liste-rovinate") }) return
+        val used = lists.flatMap { it.items }.mapNotNull { it.photo }.toSet()
+        // un giorno di margine: potrebbe esserci una voce ancora aperta e non salvata
+        photos.listFiles()?.filter { it.name !in used && now - it.lastModified() > DAY }?.forEach { it.delete() }
+    }
 
     private fun load(): List<NoteList> {
         if (!file.baseFile.exists()) return emptyList()
@@ -169,20 +288,36 @@ class Store private constructor(private val ctx: Context) {
         } catch (e: Exception) {
             file.failWrite(out)
         }
+        Reminders.schedule(ctx, new)
     }
 
-    fun addList(name: String): String {
-        val l = NoteList(name = name)
-        save(lists + l)
-        return l.id
+    fun find(id: String?) = lists.find { it.id == id }
+
+    fun addList(name: String) = addList(NoteList(name = name))
+
+    fun addList(list: NoteList): String {
+        save(lists + list.copy(edited = System.currentTimeMillis()))
+        return list.id
     }
 
-    fun update(id: String, change: (NoteList) -> NoteList) = save(lists.map { if (it.id == id) change(it) else it })
+    /** [touch] false per i cambi che non riguardano il contenuto (fissa, colore, archivio...). */
+    fun update(id: String, touch: Boolean = true, change: (NoteList) -> NoteList) {
+        val old = find(id) ?: return
+        val new = change(old)
+        if (new == old) return
+        val done = if (touch) new.copy(edited = System.currentTimeMillis()) else new
+        save(lists.map { if (it.id == id) done else it })
+    }
 
-    fun deleteList(id: String) {
-        val gone = lists.find { it.id == id } ?: return
-        save(lists.filter { it.id != id })
-        gone.items.forEach { deletePhoto(it.photo) }
+    fun trash(id: String) = update(id, touch = false) { it.copy(trashedAt = System.currentTimeMillis()) }
+
+    /** Riporta fuori dal cestino; un promemoria scaduto nel frattempo non suona. */
+    fun untrash(id: String) = update(id, touch = false) { it.copy(trashedAt = null, reminder = it.reminder?.after(System.currentTimeMillis())) }
+
+    fun deleteForever(ids: Set<String>) {
+        val gone = lists.filter { it.id in ids }
+        save(lists - gone.toSet())
+        gone.flatMap { it.items }.forEach { deletePhoto(it.photo) }
     }
 
     fun putItem(listId: String, item: Item) {
@@ -195,16 +330,15 @@ class Store private constructor(private val ctx: Context) {
 
     fun addItems(listId: String, items: List<Item>) = update(listId) { it.copy(items = it.items + items) }
 
-    /** Sposta la voce al posto di un'altra. */
-    fun moveItem(listId: String, fromId: Any, toId: Any) = update(listId) { l ->
-        val from = l.items.indexOfFirst { it.id == fromId }
-        val to = l.items.indexOfFirst { it.id == toId }
-        if (from < 0 || to < 0) l else l.copy(items = l.items.toMutableList().apply { add(to, removeAt(from)) })
-    }
+    fun moveItem(listId: String, fromId: Any, toId: Any) = update(listId) { it.moved(fromId, toId) }
 
-    fun deleteItem(listId: String, item: Item) {
-        update(listId) { l -> l.copy(items = l.items.filter { it.id != item.id }) }
-        deletePhoto(item.photo)
+    /** Toglie la voce. La foto resta finché si può annullare: la elimina [cleanup]. */
+    fun deleteItem(listId: String, item: Item) = update(listId) { l -> l.copy(items = l.items.filter { it.id != item.id }) }
+
+    /** Annulla l'eliminazione rimettendo la voce dov'era. */
+    fun restoreItem(listId: String, item: Item, index: Int) = update(listId) { l ->
+        if (l.items.any { it.id == item.id }) l
+        else l.copy(items = l.items.toMutableList().apply { add(index.coerceIn(0, size), item) })
     }
 
     fun deletePhoto(name: String?) {
@@ -262,7 +396,9 @@ class Store private constructor(private val ctx: Context) {
                     }
                 }
             }
-            val incoming = fromJson(json!!)
+            val now = System.currentTimeMillis()
+            // i promemoria già passati nel backup non devono suonare tutti insieme
+            val incoming = fromJson(json!!).map { it.copy(reminder = it.reminder?.after(now)) }
             tmp.listFiles()?.forEach { it.copyTo(File(photos, it.name), overwrite = true) }
             val ids = incoming.map { it.id }.toSet()
             save(lists.filter { it.id !in ids } + incoming)
@@ -275,6 +411,8 @@ class Store private constructor(private val ctx: Context) {
     }
 
     companion object {
+        const val TRASH_DAYS = 30L
+        private const val DAY = 24 * 60 * 60 * 1000L
         private var instance: Store? = null
         fun get(ctx: Context) = instance ?: Store(ctx.applicationContext).also { instance = it }
     }

@@ -62,14 +62,25 @@ jobs:
           gradle testReleaseUnitTest assembleRelease --no-daemon --console=plain --stacktrace > build.log 2>&1
           code=$?
           if [ $code -ne 0 ]; then
-            grep -E 'ReceiptTest|expected:' build.log | head -6 | while IFS= read -r l; do echo "::error::$l"; done
+            grep -E '[A-Z][A-Za-z]*Test (>|\.)|expected:|Exception|Error:' build.log | head -6 | while IFS= read -r l; do echo "::error::$l"; done
             grep -E '^e: ' build.log | sed 's#file:///home/runner/work/[^/]*/[^/]*/##' | head -9 | while IFS= read -r l; do echo "::error::$l"; done
             echo "::error::$(grep -A10 'What went wrong' build.log | head -14 | tr '\n' '|')"
             echo "::error::$(tail -n 30 build.log | tr '\n' '|' | cut -c1-3500)"
           fi
           exit $code
 
+      - name: Schermate delle prove
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: schermate
+          path: app/build/schermate
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # con [prova] nel messaggio del commit si compila e si prova, senza pubblicare
       - name: Pubblica la release
+        if: ${{ !contains(github.event.head_commit.message, '[prova]') }}
         run: |
           TAG="v1.0.${{ github.run_number }}"
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
