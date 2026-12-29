@@ -136,10 +136,16 @@ class ScreensTest {
         shot("promemoria")
         rule.onNodeWithText("Annulla").performClick()
         rule.onNodeWithContentDescription("Altro").performClick()
+        // con un campo di testo in una finestra Robolectric non sta mai fermo: qui il tempo avanza a mano
+        rule.mainClock.autoAdvance = false
         rule.onNodeWithText("Nome, colore e icona").performClick()
+        rule.mainClock.advanceTimeBy(500)
         rule.onNodeWithContentDescription("Verde").performClick()
+        rule.mainClock.advanceTimeBy(500)
         shot("stile")
         rule.onNodeWithText("OK").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        rule.mainClock.autoAdvance = true
         shot("lista-verde")
         assertEquals("green", store.find("spesa")!!.color)
 
