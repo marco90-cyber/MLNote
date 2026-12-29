@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -138,12 +139,12 @@ class ScreensTest {
         rule.onNodeWithContentDescription("Altro").performClick()
         // con un campo di testo in una finestra Robolectric non sta mai fermo: qui il tempo avanza a mano
         rule.mainClock.autoAdvance = false
-        rule.onNodeWithText("Nome, colore e icona").performClick()
+        rule.onNodeWithText("Nome, colore e icona").performSemanticsAction(SemanticsActions.OnClick)
         rule.mainClock.advanceTimeBy(500)
-        rule.onNodeWithContentDescription("Verde").performClick()
+        rule.onNodeWithContentDescription("Verde").performSemanticsAction(SemanticsActions.OnClick)
         rule.mainClock.advanceTimeBy(500)
         shot("stile")
-        rule.onNodeWithText("OK").performClick()
+        rule.onNodeWithText("OK").performSemanticsAction(SemanticsActions.OnClick)
         rule.mainClock.advanceTimeBy(500)
         rule.mainClock.autoAdvance = true
         shot("lista-verde")
