@@ -99,7 +99,6 @@ fun StyleDialog(title: String, start: NoteList, onDismiss: () -> Unit, onOk: (No
     var color by rememberSaveable { mutableStateOf(start.color) }
     var icon by rememberSaveable { mutableStateOf(start.icon) }
     val valid = start.isNote || name.isNotBlank()
-    val cs = MaterialTheme.colorScheme
     fun ok() {
         if (valid) onOk(start.copy(name = name.trim(), color = color, icon = icon))
     }
@@ -110,32 +109,41 @@ fun StyleDialog(title: String, start: NoteList, onDismiss: () -> Unit, onOk: (No
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Nome") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = sentences, keyboardActions = KeyboardActions(onDone = { ok() }))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (listOf("" to "Colore del tema") + TINTS.map { it.key to it.label }).forEach { (key, label) ->
-                        val on = color == key
-                        Box(
-                            Modifier.size(42.dp).clip(CircleShape).selectable(on, role = Role.RadioButton) { color = key }
-                                .border(2.dp, if (on) cs.onSurface else cs.surfaceContainerHigh, CircleShape).padding(5.dp)
-                                .clip(CircleShape).background(tintOf(key)).semantics { contentDescription = label },
-                            contentAlignment = Alignment.Center
-                        ) { if (on) Icon(Icons.Filled.Check, null, Modifier.size(18.dp), tint = cs.surface) }
-                    }
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ICONS.forEach { (key, vector) ->
-                        val on = icon == key
-                        // toccando di nuovo l'icona scelta si torna a quella normale
-                        Box(
-                            Modifier.size(44.dp).clip(CircleShape).background(if (on) tintOf(color) else cs.surfaceContainerHighest)
-                                .selectable(on, role = Role.RadioButton) { icon = if (on) "" else key },
-                            contentAlignment = Alignment.Center
-                        ) { Icon(vector, "Icona $key", Modifier.size(22.dp), tint = if (on) cs.surface else cs.onSurfaceVariant) }
-                    }
-                }
+                StylePicker(color, icon, { color = it }, { icon = it })
             }
         },
         confirmButton = { TextButton(onClick = { ok() }, enabled = valid) { Text("OK") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } })
+}
+
+/** Pallini dei colori e icone fra cui scegliere. */
+@Composable
+fun StylePicker(color: String, icon: String, onColor: (String) -> Unit, onIcon: (String) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            (listOf("" to "Colore del tema") + TINTS.map { it.key to it.label }).forEach { (key, label) ->
+                val on = color == key
+                Box(
+                    Modifier.size(42.dp).clip(CircleShape).selectable(on, role = Role.RadioButton) { onColor(key) }
+                        .border(2.dp, if (on) cs.onSurface else cs.surfaceContainerHigh, CircleShape).padding(5.dp)
+                        .clip(CircleShape).background(tintOf(key)).semantics { contentDescription = label },
+                    contentAlignment = Alignment.Center
+                ) { if (on) Icon(Icons.Filled.Check, null, Modifier.size(18.dp), tint = cs.surface) }
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ICONS.forEach { (key, vector) ->
+                val on = icon == key
+                // toccando di nuovo l'icona scelta si torna a quella normale
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape).background(if (on) tintOf(color) else cs.surfaceContainerHighest)
+                        .selectable(on, role = Role.RadioButton) { onIcon(if (on) "" else key) },
+                    contentAlignment = Alignment.Center
+                ) { Icon(vector, "Icona $key", Modifier.size(22.dp), tint = if (on) cs.surface else cs.onSurfaceVariant) }
+            }
+        }
+    }
 }
 
 private val longDay = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.ITALIAN)
