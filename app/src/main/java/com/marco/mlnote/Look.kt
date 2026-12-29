@@ -135,6 +135,9 @@ val ICONS: List<Pair<String, ImageVector>> = listOf(
     "book" to Icons.Filled.Book, "tech" to Icons.Filled.Smartphone, "star" to Icons.Filled.Star
 )
 
+/** Nomi letti da TalkBack. */
+val ICON_NAMES = mapOf("cart" to "Carrello", "food" to "Cibo", "home" to "Casa", "clothes" to "Vestiti", "gift" to "Regalo", "trip" to "Viaggio", "car" to "Auto", "work" to "Lavoro", "tools" to "Attrezzi", "pets" to "Animali", "health" to "Cuore", "sport" to "Sport", "games" to "Giochi", "movie" to "Film", "music" to "Musica", "book" to "Libro", "tech" to "Telefono", "star" to "Stella")
+
 fun NoteList.vector(): ImageVector = ICONS.find { it.first == icon }?.second
     ?: if (isNote) Icons.Filled.Description else Icons.Filled.Checklist
 

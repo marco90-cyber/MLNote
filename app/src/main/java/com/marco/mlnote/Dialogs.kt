@@ -140,7 +140,7 @@ fun StylePicker(color: String, icon: String, onColor: (String) -> Unit, onIcon: 
                     Modifier.size(44.dp).clip(CircleShape).background(if (on) tintOf(color) else cs.surfaceContainerHighest)
                         .selectable(on, role = Role.RadioButton) { onIcon(if (on) "" else key) },
                     contentAlignment = Alignment.Center
-                ) { Icon(vector, "Icona $key", Modifier.size(22.dp), tint = if (on) cs.surface else cs.onSurfaceVariant) }
+                ) { Icon(vector, "Icona ${ICON_NAMES[key]}", Modifier.size(22.dp), tint = if (on) cs.surface else cs.onSurfaceVariant) }
             }
         }
     }

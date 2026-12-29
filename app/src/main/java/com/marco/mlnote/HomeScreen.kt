@@ -158,7 +158,7 @@ private fun Tabs(notes: Boolean, lists: Int, texts: Int, onChange: (Boolean) -> 
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(48.dp).clip(RoundedCornerShape(16.dp)).background(cs.surfaceContainerHigh).padding(4.dp)) {
         listOf(Triple(false, Icons.Filled.Checklist, "Liste" to lists), Triple(true, Icons.Filled.Edit, "Note" to texts)).forEach { (key, icon, label) ->
             val on = notes == key
-            val back by animateColorAsState(if (on) cs.surfaceContainer else Color.Transparent, label = "linguetta")
+            val back by animateColorAsState(if (on) (if (isDark()) cs.primaryContainer else cs.surfaceContainer) else Color.Transparent, label = "linguetta")
             val ink = if (on) cs.primary else cs.onSurfaceVariant
             Row(
                 Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(back)

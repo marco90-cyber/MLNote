@@ -178,7 +178,7 @@ class ScreensTest {
             }
         }
         rule.onNodeWithContentDescription("Verde").performClick()
-        rule.onNodeWithContentDescription("Icona pets").performClick()
+        rule.onNodeWithContentDescription("Icona Animali").performClick()
         shot("stile")
     }
 }
