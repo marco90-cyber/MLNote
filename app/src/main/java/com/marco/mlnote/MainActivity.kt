@@ -144,7 +144,9 @@ private fun App(asked: MutableState<String?>) {
                     })
                 }
             }
-            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 76.dp))
+            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding()
+                // sopra il campo per aggiungere le voci e le categorie
+                .padding(bottom = if (route.startsWith("open:")) 132.dp else 80.dp))
         }
     }
 }

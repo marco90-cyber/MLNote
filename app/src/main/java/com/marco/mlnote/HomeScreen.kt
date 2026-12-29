@@ -237,7 +237,7 @@ fun ListCard(store: Store, l: NoteList, modifier: Modifier = Modifier, onClick: 
                 if (body.isNotBlank()) Text(body.trim(), style = MaterialTheme.typography.bodyMedium, color = cs.onSurface,
                     maxLines = 6, overflow = TextOverflow.Ellipsis)
             } else Preview(l)
-            Info(l)
+            if (l.edited > 0 || l.reminder != null || l.items.isNotEmpty()) Info(l)
         }
         if (l.pinned) Icon(Icons.Filled.Bookmark, "Fissata", tint = tintOf(l.color),
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp).size(22.dp))

@@ -78,7 +78,7 @@ private fun rememberPhoto(file: File, size: Int): ImageBitmap? {
 @Composable
 fun ProgressLine(owned: Int, total: Int, color: Color, modifier: Modifier = Modifier, height: Dp = 6.dp) {
     val part by animateFloatAsState(if (total == 0) 0f else owned.toFloat() / total, tween(Motion.ALL_APPS_OPEN, easing = Motion.Emphasized), label = "avanzamento")
-    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(color.copy(alpha = 0.18f))) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(part).clip(CircleShape).background(color))
     }
 }
@@ -103,7 +103,7 @@ fun ItemRow(store: Store, item: Item, dragging: Boolean, focused: Boolean, handl
     val ink by animateColorAsState(if (item.have) cs.onSurfaceVariant else cs.onSurface, label = "testo voce")
     Column(Modifier.shadow(if (dragging) 8.dp else 0.dp, RoundedCornerShape(16.dp)).paperCard(back, edge)) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(end = 4.dp),
+            Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(end = if (handle == null) 8.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // trattino = ne hai solo una parte

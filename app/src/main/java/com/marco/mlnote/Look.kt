@@ -83,6 +83,7 @@ private val paperLight = lightColorScheme(
     surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFBF6EF),
     surfaceContainer = Color(0xFFFFFCF7), surfaceContainerHigh = Color(0xFFF0E8DD),
     surfaceContainerHighest = Color(0xFFE8DDD0),
+    inverseSurface = Color(0xFF3B2C1E), inverseOnSurface = Color(0xFFF7F1EA), inversePrimary = Color(0xFFEBC79F),
     outline = Color(0xFF9A8671), outlineVariant = Color(0xFFE2D6C8)
 )
 
@@ -100,6 +101,7 @@ private val paperDark = darkColorScheme(
     surfaceContainerLowest = Color(0xFF14100C), surfaceContainerLow = Color(0xFF211A14),
     surfaceContainer = Color(0xFF261F18), surfaceContainerHigh = Color(0xFF31281F),
     surfaceContainerHighest = Color(0xFF3C3227),
+    inverseSurface = Color(0xFFEFE4D8), inverseOnSurface = Color(0xFF3B2C1E), inversePrimary = Color(0xFF6F4E2E),
     outline = Color(0xFF8F7D6B), outlineVariant = Color(0xFF43382D)
 )
 
