@@ -104,6 +104,10 @@ private fun App(asked: MutableState<String?>) {
     }
 
     val ctx = LocalContext.current
+    // il widget segue tema e colori scelti nell'app
+    val theme = MLThemeSettings.get(ctx)
+    LaunchedEffect(theme.theme, theme.accent) { NoteWidget.refresh(ctx) }
+
     var update by remember { mutableStateOf<UpdateInfo?>(null) }
     LaunchedEffect(Unit) { update = Updater.autoCheck(ctx, Looks.get(ctx)) }
     update?.let { UpdateDialog(it) { update = null } }

@@ -232,9 +232,7 @@ fun ListCard(store: Store, l: NoteList, modifier: Modifier = Modifier, onClick: 
                     color = tintOf(l.color), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (l.isNote) {
-                // senza titolo, la prima riga è già scritta sopra
-                val body = if (l.name.isBlank()) l.body.trim().substringAfter('\n', "") else l.body
-                if (body.isNotBlank()) Text(body.trim(), style = MaterialTheme.typography.bodyMedium, color = cs.onSurface,
+                if (l.text.isNotEmpty()) Text(l.text, style = MaterialTheme.typography.bodyMedium, color = cs.onSurface,
                     maxLines = 6, overflow = TextOverflow.Ellipsis)
             } else Preview(l)
             if (l.edited > 0 || l.reminder != null || l.items.isNotEmpty()) Info(l)

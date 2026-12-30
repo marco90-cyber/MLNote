@@ -78,6 +78,8 @@ data class NoteList(
     val active get() = trashedAt == null && !archived
     val categories get() = items.map { it.category }.distinct()
     val title get() = name.ifBlank { body.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: "Senza titolo" }
+    /** Testo della nota da mostrare sotto [title]: senza nome, la prima riga è già nel titolo. */
+    val text get() = (if (name.isBlank()) body.trim().substringAfter('\n', "") else body).trim()
 
     /** Voci raccolte per categoria, nell'ordine in cui compaiono le categorie. */
     fun grouped(): List<Item> = items.groupBy { it.category }.values.flatten()
@@ -244,7 +246,7 @@ internal fun fromJson(text: String): List<NoteList> {
     }
 }
 
-class Store private constructor(private val ctx: Context) {
+class Store private constructor(val ctx: Context) {
     private val file = AtomicFile(File(ctx.filesDir, "liste.json"))
     val photos = File(ctx.filesDir, "photos").apply { mkdirs() }
 
@@ -289,6 +291,7 @@ class Store private constructor(private val ctx: Context) {
             file.failWrite(out)
         }
         Reminders.schedule(ctx, new)
+        NoteWidget.refresh(ctx)
     }
 
     fun find(id: String?) = lists.find { it.id == id }
@@ -413,7 +416,8 @@ class Store private constructor(private val ctx: Context) {
     companion object {
         const val TRASH_DAYS = 30L
         private const val DAY = 24 * 60 * 60 * 1000L
-        private var instance: Store? = null
-        fun get(ctx: Context) = instance ?: Store(ctx.applicationContext).also { instance = it }
+        @Volatile private var instance: Store? = null
+        // il testo del widget viene chiesto da un altro thread
+        fun get(ctx: Context) = instance ?: synchronized(this) { instance ?: Store(ctx.applicationContext).also { instance = it } }
     }
 }

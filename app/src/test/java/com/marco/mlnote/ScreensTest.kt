@@ -2,8 +2,17 @@ package com.marco.mlnote
 
 import android.app.AlarmManager
 import android.app.NotificationManager
+import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +40,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.time.Duration
 
 /** Usa l'app come farebbe una persona e fotografa le schermate in app/build/schermate. */
 @OptIn(ExperimentalTestApi::class, ExperimentalRoborazziApi::class)
@@ -184,5 +194,72 @@ class ScreensTest {
         rule.onNodeWithContentDescription("Verde").performClick()
         rule.onNodeWithContentDescription("Icona Animali").performClick()
         shot("stile")
+        scenario.close()
+        widget(ctx, store)
+    }
+
+    /** La nota del widget è la stessa dell'app: ogni modifica si vede da tutte e due le parti. */
+    private fun widget(ctx: Context, store: Store) {
+        MLThemeSettings.get(ctx).theme = "light"
+        val manager = shadowOf(AppWidgetManager.getInstance(ctx))
+        val id = manager.createWidget(NoteWidget::class.java, R.layout.widget_note)
+        fun title(): String {
+            rule.waitForIdle()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+            return manager.getViewFor(id).findViewById<TextView>(R.id.widget_title).text.toString()
+        }
+        fun lines() = NoteWidgetService.Lines(ctx, id).run {
+            onDataSetChanged()
+            (0 until count).map { (getViewAt(it).apply(ctx, FrameLayout(ctx)) as TextView) }
+        }
+        assertEquals("MLNote", title())
+
+        val pick = ActivityScenario.launch<PickNoteActivity>(
+            Intent(ctx, PickNoteActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+        shot("widget-scegli")
+        rule.onNodeWithText("Ricetta del pane").performClick()
+        assertEquals("Ricetta del pane", title())
+        assertEquals(listOf("500 g di farina", "350 ml di acqua"), lines().map { it.text.toString() })
+        pick.close()
+
+        // dal widget all'app
+        val edit = ActivityScenario.launch<EditNoteActivity>(
+            Intent(ctx, EditNoteActivity::class.java).putExtra(Reminders.EXTRA_LIST, "n2"))
+        rule.onNodeWithText("Titolo").performTextInput("Pane")
+        shot("widget-modifica")
+        rule.onNodeWithText("Fatto").performClick()
+        assertEquals("Pane", title())
+        assertEquals("Pane", store.find("n2")!!.name)
+        edit.close()
+
+        // con la nota aperta nell'app, il testo cambiato dal widget arriva e non viene coperto
+        val app = ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java).putExtra(Reminders.EXTRA_LIST, "n2"))
+        rule.waitForIdle()
+        rule.runOnUiThread { store.update("n2") { it.copy(body = "500 g di farina\n\n10 g di sale") } }
+        rule.waitForIdle()
+        rule.onNodeWithText("10 g di sale", substring = true).assertExists()
+        // dall'app al widget
+        rule.onNodeWithText("Pane").performTextReplacement("Pane di casa")
+        rule.onNodeWithContentDescription("Indietro").performClick()
+        assertEquals("Pane di casa", title())
+        assertEquals("500 g di farina\n\n10 g di sale", store.find("n2")!!.body)
+
+        app.onActivity { a ->
+            val card = NoteWidget.views(ctx, id).apply(ctx, FrameLayout(a))
+            val list = card.findViewById<View>(R.id.widget_body)
+            val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+            lines().forEach { box.addView(it) }
+            (list.parent as ViewGroup).apply { removeView(list); addView(box) }
+            val d = a.resources.displayMetrics.density
+            a.setContentView(FrameLayout(a).apply {
+                setBackgroundColor(0xFF6E8FB5.toInt())
+                addView(card, FrameLayout.LayoutParams((280 * d).toInt(), (180 * d).toInt(), Gravity.CENTER))
+            })
+        }
+        shot("widget")
+
+        rule.runOnUiThread { store.trash("n2") }
+        assertEquals("MLNote", title())
+        app.close()
     }
 }

@@ -10,6 +10,7 @@ App Android semplice per liste con la spunta "ce l'ho" e per note di testo.
 - Ricerca in tutte le liste e le note
 - Categorie dentro la lista, filtro Tutte / Mancanti / Ce l'ho e ordinamento
 - Scorri una voce a destra per spuntarla, a sinistra per eliminarla (con Annulla)
+- Widget con una nota sulla Home: si modifica da lì ed è sempre uguale a quella nell'app
 - Promemoria con notifica, anche ogni giorno, settimana o mese
 - Liste fissate in alto, archivio e cestino (si svuota dopo 30 giorni)
 - Aggiornamenti dall'app: scarica e installa l'ultima release
