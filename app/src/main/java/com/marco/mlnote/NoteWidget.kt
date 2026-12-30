@@ -14,6 +14,7 @@ import android.os.Looper
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
+import androidx.annotation.RequiresApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.Composable
@@ -69,7 +70,7 @@ class NoteWidget : AppWidgetProvider() {
 
         private fun draw(ctx: Context, manager: AppWidgetManager, ids: IntArray) {
             ids.forEach { manager.updateAppWidget(it, views(ctx, it)) }
-            if (ids.isNotEmpty()) manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_body)
+            if (ids.isNotEmpty() && Build.VERSION.SDK_INT < 31) manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_body)
         }
 
         fun views(ctx: Context, widget: Int): RemoteViews {
@@ -94,15 +95,32 @@ class NoteWidget : AppWidgetProvider() {
                 setOnClickPendingIntent(R.id.widget_hint, tap)
                 setOnClickPendingIntent(R.id.widget_swap, pick)
                 setOnClickPendingIntent(android.R.id.background, tap)
-                @Suppress("DEPRECATION")
-                setRemoteAdapter(R.id.widget_body, Intent(ctx, NoteWidgetService::class.java)
+                // Il testo viaggia dentro il widget. Chiesto a parte, il launcher poteva riavere quello vecchio
+                // quando ricrea il widget (come fa MLauncher riaprendo la pagina dei feed).
+                if (Build.VERSION.SDK_INT >= 31) setRemoteAdapter(R.id.widget_body, items(ctx, text, day.ink, night.ink))
+                else @Suppress("DEPRECATION") setRemoteAdapter(R.id.widget_body, Intent(ctx, NoteWidgetService::class.java)
                     .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
-                    .setData(Uri.parse("mlnote://widget/$widget"))) // un elenco diverso per ogni widget
+                    // un elenco diverso per ogni widget e per ogni versione del testo
+                    .setData(Uri.parse("mlnote://widget/$widget/${text.hashCode()}/${day.ink}")))
                 // le righe di un elenco vogliono un intent modificabile
                 setPendingIntentTemplate(R.id.widget_body, open(ctx, -widget, edit,
                     if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0))
             }
         }
+
+        /** Le righe della nota; un widget ha un limite di peso, quindi una nota lunghissima si ferma prima. */
+        @RequiresApi(31)
+        private fun items(ctx: Context, text: String, day: Int, night: Int): RemoteViews.RemoteCollectionItems {
+            val short = text.take(MAX_CHARS)
+            val lines = short.lines().take(MAX_LINES)
+            val cut = short.length < text.length || lines.size < short.lines().size
+            return RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(1).apply {
+                (if (cut) lines + "…" else lines).forEachIndexed { i, l -> addItem(i.toLong(), line(ctx, l, day, night)) }
+            }.build()
+        }
+
+        private const val MAX_CHARS = 20_000
+        private const val MAX_LINES = 300
 
         private fun open(ctx: Context, code: Int, intent: Intent, flag: Int) = PendingIntent.getActivity(ctx, code,
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
@@ -110,7 +128,14 @@ class NoteWidget : AppWidgetProvider() {
     }
 }
 
-/** Il testo della nota, una riga di elenco per ogni riga: così nel widget si può scorrere. */
+/** Una riga della nota: ogni riga è una voce di elenco, così nel widget si può scorrere. */
+private fun line(ctx: Context, text: String, day: Int, night: Int) = RemoteViews(ctx.packageName, R.layout.widget_line).apply {
+    setTextViewText(R.id.widget_line, text)
+    color(R.id.widget_line, "setTextColor", day, night)
+    setOnClickFillInIntent(R.id.widget_line, Intent())
+}
+
+/** Il testo della nota prima di Android 12. */
 class NoteWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
         Lines(applicationContext, intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0))
@@ -128,11 +153,7 @@ class NoteWidgetService : RemoteViewsService() {
         }
 
         override fun getCount() = lines.size
-        override fun getViewAt(position: Int) = RemoteViews(ctx.packageName, R.layout.widget_line).apply {
-            setTextViewText(R.id.widget_line, lines.getOrElse(position) { "" })
-            color(R.id.widget_line, "setTextColor", ink.first, ink.second)
-            setOnClickFillInIntent(R.id.widget_line, Intent())
-        }
+        override fun getViewAt(position: Int) = line(ctx, lines.getOrElse(position) { "" }, ink.first, ink.second)
 
         override fun getLoadingView(): RemoteViews? = null
         override fun getViewTypeCount() = 1

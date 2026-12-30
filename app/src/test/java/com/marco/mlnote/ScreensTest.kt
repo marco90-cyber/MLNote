@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.TextView
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -208,9 +209,10 @@ class ScreensTest {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
             return manager.getViewFor(id).findViewById<TextView>(R.id.widget_title).text.toString()
         }
-        fun lines() = NoteWidgetService.Lines(ctx, id).run {
-            onDataSetChanged()
-            (0 until count).map { (getViewAt(it).apply(ctx, FrameLayout(ctx)) as TextView) }
+        // un widget creato da capo, come quando si riapre la pagina dei feed di MLauncher
+        fun lines(): List<TextView> {
+            val list = NoteWidget.views(ctx, id).apply(ctx, FrameLayout(ctx)).findViewById<ListView>(R.id.widget_body)
+            return (0 until list.adapter.count).map { list.adapter.getView(it, null, list).let { v -> v as? TextView ?: v.findViewById(R.id.widget_line) } }
         }
         assertEquals("MLNote", title())
 
@@ -243,12 +245,13 @@ class ScreensTest {
         rule.onNodeWithContentDescription("Indietro").performClick()
         assertEquals("Pane di casa", title())
         assertEquals("500 g di farina\n\n10 g di sale", store.find("n2")!!.body)
+        assertEquals(listOf("500 g di farina", "", "10 g di sale"), lines().map { it.text.toString() })
 
         app.onActivity { a ->
             val card = NoteWidget.views(ctx, id).apply(ctx, FrameLayout(a))
             val list = card.findViewById<View>(R.id.widget_body)
             val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-            lines().forEach { box.addView(it) }
+            lines().forEach { (it.parent as? ViewGroup)?.removeView(it); box.addView(it) }
             (list.parent as ViewGroup).apply { removeView(list); addView(box) }
             val d = a.resources.displayMetrics.density
             a.setContentView(FrameLayout(a).apply {
