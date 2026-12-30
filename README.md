@@ -35,5 +35,6 @@ A ogni push la build prova l'app e ne fotografa le schermate. Nel messaggio del 
 
 ## Firma
 
-La build usa i Secrets `KEYSTORE_B64`, `KEYSTORE_B64_2`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+La build usa i Secrets `KEYSTORE_B64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`
+(`KEYSTORE_B64_2` solo se la chiave è divisa in due).
 Senza, l'APK ha una firma di debug che cambia a ogni build: per aggiornare bisogna disinstallare.
