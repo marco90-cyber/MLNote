@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 /** Testo che si sta scrivendo in una nota. */
-class Draft(private val store: Store, private val id: String, name: MutableState<String>, body: MutableState<String>,
+class NoteDraft(private val store: Store, private val id: String, name: MutableState<String>, body: MutableState<String>,
             savedName: MutableState<String>, savedBody: MutableState<String>) {
     var name by name
     var body by body
@@ -48,12 +48,12 @@ class Draft(private val store: Store, private val id: String, name: MutableState
 
 /** La nota si salva da sola mentre si scrive e quando si esce. */
 @Composable
-fun rememberDraft(store: Store, note: NoteList): Draft {
+fun rememberDraft(store: Store, note: NoteList): NoteDraft {
     val name = rememberSaveable(note.id) { mutableStateOf(note.name) }
     val body = rememberSaveable(note.id) { mutableStateOf(note.body) }
     val savedName = rememberSaveable(note.id) { mutableStateOf(note.name) }
     val savedBody = rememberSaveable(note.id) { mutableStateOf(note.body) }
-    val draft = remember(note.id) { Draft(store, note.id, name, body, savedName, savedBody) }
+    val draft = remember(note.id) { NoteDraft(store, note.id, name, body, savedName, savedBody) }
     LaunchedEffect(note.name, note.body) { draft.follow(note) }
     LaunchedEffect(draft.name, draft.body) {
         delay(400)
@@ -69,14 +69,14 @@ private fun clearField() = TextFieldDefaults.colors(
     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent)
 
 @Composable
-fun NoteTitle(draft: Draft, modifier: Modifier = Modifier) =
+fun NoteTitle(draft: NoteDraft, modifier: Modifier = Modifier) =
     TextField(draft.name, { draft.name = it }, placeholder = { Text("Titolo", style = MaterialTheme.typography.titleLarge) }, singleLine = true,
         textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary), colors = clearField(),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
         modifier = modifier.fillMaxWidth())
 
 @Composable
-fun NoteBody(draft: Draft, modifier: Modifier = Modifier) =
+fun NoteBody(draft: NoteDraft, modifier: Modifier = Modifier) =
     TextField(draft.body, { draft.body = it }, placeholder = { Text("Scrivi qui…") }, colors = clearField(),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = modifier.fillMaxWidth())
