@@ -75,6 +75,7 @@ class ScreensTest {
         shadowOf(ctx as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         seed(ctx, System.currentTimeMillis())
         MLThemeSettings.get(ctx).theme = "light"
+        Looks.get(ctx).autoUpdate = false // le prove non devono dipendere dalla rete
         val store = Store.get(ctx)
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         shot("liste")
@@ -169,6 +170,8 @@ class ScreensTest {
         rule.onNodeWithContentDescription("Altro").performClick()
         rule.onNodeWithText("Impostazioni").performClick()
         shot("impostazioni")
+        rule.onNodeWithText("Cerca aggiornamenti").performScrollTo()
+        shot("aggiornamenti")
 
         // la finestra intera qui non si può provare: Robolectric si blocca con un campo di testo in un AlertDialog
         scenario.onActivity {

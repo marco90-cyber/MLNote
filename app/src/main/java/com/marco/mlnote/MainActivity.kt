@@ -103,6 +103,11 @@ private fun App(asked: MutableState<String?>) {
         }
     }
 
+    val ctx = LocalContext.current
+    var update by remember { mutableStateOf<UpdateInfo?>(null) }
+    LaunchedEffect(Unit) { update = Updater.autoCheck(ctx, Looks.get(ctx)) }
+    update?.let { UpdateDialog(it) { update = null } }
+
     CompositionLocalProvider(LocalUndo provides undo) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
             AnimatedContent(route, label = "schermata", transitionSpec = {

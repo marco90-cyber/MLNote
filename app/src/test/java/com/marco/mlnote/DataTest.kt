@@ -84,6 +84,15 @@ class DataTest {
         assertEquals(at(2026, 3, 31), feb.after(at(2026, 3, 1), rome)!!.next)
     }
 
+    @Test fun aggiornamenti() {
+        assertTrue(Updater.isNewer("v1.0.18", "1.0.9"))
+        assertTrue(!Updater.isNewer("v1.0.9", "1.0.18") && !Updater.isNewer("v1.0.9", "1.0.9"))
+        val json = """{"tag_name":"v1.0.20","assets":[{"name":"note.txt","browser_download_url":"x"},{"name":"MLNote-v1.0.20.apk","browser_download_url":"https://e/a.apk","size":7}]}"""
+        assertEquals(UpdateInfo("1.0.20", "https://e/a.apk", 7), Updater.parse(json, "1.0.17"))
+        assertNull(Updater.parse(json, "1.0.20"))
+        assertNull(Updater.parse("""{"tag_name":"v9","assets":[]}""", "1.0.1"))
+    }
+
     @Test fun date() {
         val today = LocalDate.of(2026, 12, 29)
         assertEquals("Oggi, 09:00", dateText(at(2026, 12, 29), today, rome))

@@ -12,6 +12,7 @@ App Android semplice per liste con la spunta "ce l'ho" e per note di testo.
 - Scorri una voce a destra per spuntarla, a sinistra per eliminarla (con Annulla)
 - Promemoria con notifica, anche ogni giorno, settimana o mese
 - Liste fissate in alto, archivio e cestino (si svuota dopo 30 giorni)
+- Aggiornamenti dall'app: scarica e installa l'ultima release
 - Colori, tema e interruttori di MLTheme
 - Più liste, con contatore "ne hai X su Y"
 - Incolla un elenco intero: ogni riga diventa una voce con la spunta

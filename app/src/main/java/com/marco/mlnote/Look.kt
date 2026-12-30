@@ -47,7 +47,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Scelte grafiche di MLNote, oltre a quelle di MLTheme. */
+/** Scelte di MLNote, oltre a quelle di MLTheme. */
 class Looks private constructor(ctx: Context) {
     private val sp = ctx.applicationContext.getSharedPreferences("aspetto", Context.MODE_PRIVATE)
     private var _grid by mutableStateOf(sp.getBoolean("grid", false))
@@ -56,6 +56,18 @@ class Looks private constructor(ctx: Context) {
     var grid: Boolean
         get() = _grid
         set(v) { _grid = v; sp.edit().putBoolean("grid", v).apply() }
+
+    private var _autoUpdate by mutableStateOf(sp.getBoolean("autoUpdate", true))
+
+    /** Cerca gli aggiornamenti quando si apre l'app. */
+    var autoUpdate: Boolean
+        get() = _autoUpdate
+        set(v) { _autoUpdate = v; sp.edit().putBoolean("autoUpdate", v).apply() }
+
+    /** Ultimo controllo riuscito degli aggiornamenti. */
+    var lastCheck: Long
+        get() = sp.getLong("lastCheck", 0)
+        set(v) = sp.edit().putLong("lastCheck", v).apply()
 
     companion object {
         private var instance: Looks? = null
