@@ -2,6 +2,7 @@ package com.marco.mlnote
 
 import android.app.AlarmManager
 import android.app.NotificationManager
+import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -211,7 +212,7 @@ class ScreensTest {
         }
         // un widget creato da capo, come quando si riapre la pagina dei feed di MLauncher
         fun lines(): List<TextView> {
-            val list = NoteWidget.views(ctx, id).apply(ctx, FrameLayout(ctx)).findViewById<ListView>(R.id.widget_body)
+            val list = NoteWidget.views(ctx, id).apply(ctx, AppWidgetHostView(ctx)).findViewById<ListView>(R.id.widget_body)
             return (0 until list.adapter.count).map { list.adapter.getView(it, null, list).let { v -> v as? TextView ?: v.findViewById(R.id.widget_line) } }
         }
         assertEquals("MLNote", title())
